@@ -2,7 +2,7 @@
 
 Jeu de loups-garous multijoueur **en 3D** dans le navigateur : un village avec **une maison par joueur** (16 max)
 disposées en cercle autour de la place du conseil et de son feu de camp, la forêt et la tanière des loups.
-**Chat de proximité** (texte + voix) et **nuits chronométrées** : chaque rôle doit faire son action
+**Chat de proximité** (écrit) et **nuits chronométrées** : chaque rôle doit faire son action
 avant la fin du temps.
 
 ## Lancer le jeu sur ton ordinateur
@@ -52,13 +52,10 @@ Un salon vide est fermé automatiquement au bout de 10 minutes.
 
 ## Faire jouer tes amis
 
-- **Même Wi-Fi / même réseau** : le serveur affiche une adresse du type `https://192.168.x.x:3443`.
-  Tes amis l'ouvrent, cliquent sur « Paramètres avancés → Continuer » (certificat auto-signé).
-  Le HTTPS est obligatoire pour que le navigateur autorise le micro.
-- **Par Internet** : le plus simple est un tunnel, par exemple
-  `ngrok http 3000` (https://ngrok.com) ou Tailscale, et partager l'adresse https obtenue.
-  Le vocal passe en pair-à-pair (WebRTC) ; sur certains réseaux très fermés il peut ne pas passer,
-  le chat texte reste disponible.
+- **Même Wi-Fi / même réseau** : le serveur affiche une adresse du type `http://192.168.x.x:3000`
+  que tes amis ouvrent dans leur navigateur.
+- **Par Internet** : héberge le jeu en ligne (par exemple sur Render), ou utilise un tunnel comme
+  `ngrok http 3000` (https://ngrok.com) et partage l'adresse obtenue.
 
 Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque onglet = un joueur).
 
@@ -68,16 +65,15 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
   pour tourner la caméra, **molette** pour zoomer, **Entrée** pour écrire.
 - Chaque joueur a **sa maison** (son nom est affiché au-dessus). La nuit, on y est enfermé et on
   voit l'intérieur par le dessus ; au matin, on ressort devant sa porte.
-- **Chat de proximité** : seuls les joueurs dans ton cercle pointillé t'entendent.
-  Avec le vocal activé, le volume baisse avec la distance.
+- **Chat de proximité** : seuls les joueurs dans ton cercle pointillé lisent tes messages.
 - **Nuit** : chaque joueur rentre dans sa maison. Les villageois y dorment : ils ne voient rien
   et ne peuvent pas parler. Les loups sortent discrètement de chez eux, rôdent dans le village et
-  se parlent entre eux, avec une **voix déformée** pour qu'on ne les reconnaisse pas.
+  se parlent entre eux.
 - **Petite Fille** : la nuit, **Q** ou **D** entrouvre le rideau de sa fenêtre gauche ou droite
   (**E** pour refermer). Elle regarde alors dehors **à la première personne**, par une fente
-  étroite, en bougeant la souris, et entend les loups proches. Aucune lumière ne sort de la
+  étroite, en bougeant la souris, et lit ce que disent les loups proches. Aucune lumière ne sort de la
   maison : seul le mouvement du rideau peut la trahir. De loin, un loup n'est qu'une
-  silhouette : elle ne le reconnaît que s'il passe tout près. Mais les loups voient le rideau
+  silhouette avec un **pseudo flouté** : elle ne le reconnaît que s'il passe tout près. Mais les loups voient le rideau
   s'entrouvrir, et s'ils restent trop près trop longtemps, la meute découvre qui elle est.
 - Chaque maison a deux fenêtres à rideaux et une **boîte aux lettres** avec le nom de l'habitant.
 - **La nuit se joue en tours** : Cupidon (1ʳᵉ nuit), puis la Voyante, puis les Loups-Garous, puis
@@ -105,7 +101,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 | 🔮 Voyante | La nuit, sort de chez elle et ouvre la boîte aux lettres d'une maison (E) pour lire le rôle de l'habitant, puis rentre dormir. Les rôles découverts restent affichés pour elle |
 | 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
 | 🏹 Chasseur | En mourant, abat un joueur |
-| 💘 Cupidon | Lie deux amoureux la 1ʳᵉ nuit. Les amoureux ont un **téléphone** (touche T) pour se parler la nuit, au micro : rien n'apparaît dans le chat, mais ceux qui passent près de leur maison entendent leurs voix, et au matin le village apprend que « les amoureux se sont appelés » |
+| 💘 Cupidon | Lie deux amoureux la 1ʳᵉ nuit. Les amoureux ont un **téléphone** (touche T) pour s'écrire en secret la nuit (eux seuls lisent les messages) ; au matin, le village apprend que « les amoureux se sont appelés » |
 | 👧 Petite Fille | Entrouvre sa porte (E) la nuit pour espionner les loups dans un cône étroit — risque d'être repérée |
 
 **Victoire** : le village gagne quand tous les loups sont morts ; les loups quand il ne reste
@@ -114,23 +110,9 @@ qu'eux ; un couple d'amoureux s'il est seul survivant.
 L'hôte (👑, premier connecté) règle le nombre de loups, les rôles et les chronos, et peut
 écourter une phase avec le bouton « Terminer cette phase ».
 
-## Vocal entre réseaux différents (TURN)
-
-Le vocal passe directement d'un joueur à l'autre (WebRTC). Entre certains réseaux (4G, box très
-fermées, réseaux d'entreprise ou d'école), la connexion directe est impossible : il faut alors un
-**serveur relais TURN** (par exemple l'offre gratuite de https://www.metered.ca/stun-turn).
-Renseignez-le dans les variables d'environnement (sur Render : *Environment*) :
-
-- `TURN_USER` et `TURN_PASS` : le nom d'utilisateur et le mot de passe du relais Metered
-  (tableau de bord Metered → *TURN Server* → identifiants).
-- `TURN_URL` (optionnel) : seulement pour un autre fournisseur que Metered, adresses séparées
-  par des virgules.
-
-Au démarrage, le journal du serveur affiche « Relais vocal (TURN) : activé ».
-
 ## Options
 
 Le rendu 3D utilise Three.js (inclus, fonctionne sans Internet). Une carte graphique récente
 est conseillée ; sur un vieux PC, réduisez la taille de la fenêtre si c'est lent.
 
-Ports modifiables : `PORT=4000 HTTPS_PORT=4443 npm start`
+Port modifiable : `PORT=4000 npm start`

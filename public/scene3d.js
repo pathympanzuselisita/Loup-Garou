@@ -69,6 +69,7 @@ function textSprite(lines, opt = {}) {
     g.fillStyle = opt.bg; g.beginPath(); g.roundRect(0, 0, w, h, 16); g.fill();
     if (opt.tail) { g.beginPath(); g.moveTo(w / 2 - 12, h); g.lineTo(w / 2 + 12, h); g.lineTo(w / 2, h + 18); g.fill(); }
   }
+  if (opt.blur) g.filter = `blur(${opt.blur}px)`; // pseudo flouté
   lines.forEach((l, i) => {
     if (opt.stroke) { g.strokeStyle = opt.stroke; g.lineWidth = 7; g.strokeText(l, w / 2, pad * 0.7 + lh * (i + 0.5)); }
     g.fillStyle = opt.color || '#fff'; g.fillText(l, w / 2, pad * 0.7 + lh * (i + 0.5));
@@ -518,11 +519,11 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
     chars.set(e.id, c);
     return c;
   }
-  function setName(c, text, color) {
-    const key = text + color;
+  function setName(c, text, color, blur = 0) {
+    const key = text + color + blur;
     if (c.nameKey === key) return;
     if (c.name) { c.g.remove(c.name); disposeObj(c.name); }
-    c.name = textSprite([text], { color, stroke: '#000', scale: .009 }); c.name.position.y = 2.35;
+    c.name = textSprite([text], { color, stroke: '#000', scale: .009, blur }); c.name.position.y = 2.35;
     c.g.add(c.name); c.nameKey = key;
   }
   function setTag(c, text) {
@@ -684,9 +685,9 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
       const wolfish = e.anon || e.role === 'loup';
       c.ears.visible = wolfish;
       c.eyeMat.emissiveIntensity = (e.anon || (e.role === 'loup' && night)) ? 3 : 0;
-      c.ring.material.opacity = e.speaking ? .9 : 0;
       c.sh.visible = !ghost;
-      setName(c, e.anon ? '?' : (ghost ? '👻 ' : '') + e.name, e.isMe ? '#ffe680' : '#ffffff');
+      if (e.anon) setName(c, e.name, '#ffffff', 6); // la Petite Fille : pseudo flou
+      else setName(c, (ghost ? '👻 ' : '') + e.name, e.isMe ? '#ffe680' : '#ffffff');
       setTag(c, e.votes ? `🗳️ ${e.votes}` : '');
       setBubble(c, e.bubble);
       c.body.userData.pickId = c.head.userData.pickId = e.id;

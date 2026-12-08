@@ -1,12 +1,10 @@
 'use strict';
 // =====================================================================
 //  Les Loups de Brumeval — jeu de loups-garous multijoueur
-//  avec chat de proximité (texte + voix) et actions de nuit chronométrées
+//  avec chat de proximité et actions de nuit chronométrées
 // =====================================================================
 const express = require('express');
 const http = require('http');
-const https = require('https');
-const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { Server } = require('socket.io');
@@ -16,7 +14,6 @@ const devFails = new Map();
 let accounts = null; // ouvert au démarrage
 
 const PORT = +process.env.PORT || 3000;
-const HTTPS_PORT = +process.env.HTTPS_PORT || 3443;
 
 // ---------------------------------------------------------------- monde
 const WORLD = { w: 2400, h: 1800 };
@@ -51,7 +48,7 @@ const DETECT_TIME = 2;                   // secondes cumulées pour être repér
 
 const ROLE_INFO = {
   loup:       { name: 'Loup-Garou', team: 'loups', icon: '🐺',
-                desc: "Quand c'est votre tour la nuit (30 s), sortez de votre maison et allez griffer la maison de votre victime (touche E, tout près de la maison). Si toute la meute griffe la même maison, le choix est fait tout de suite ; si personne ne griffe, personne ne meurt. La nuit, votre voix est déformée pour qu'on ne vous reconnaisse pas. Méfiez-vous de la Petite Fille : un rideau qui s'entrouvre trahit sa présence !" },
+                desc: "Quand c'est votre tour la nuit (30 s), sortez de votre maison et allez griffer la maison de votre victime (touche E, tout près de la maison). Si toute la meute griffe la même maison, le choix est fait tout de suite ; si personne ne griffe, personne ne meurt. Méfiez-vous de la Petite Fille : un rideau qui s'entrouvre trahit sa présence !" },
   villageois: { name: 'Villageois', team: 'village', icon: '🧑‍🌾',
                 desc: "Vous n'avez aucun pouvoir, mais votre voix compte : discutez, démasquez les loups et votez pour les éliminer." },
   voyante:    { name: 'Voyante', team: 'village', icon: '🔮',
@@ -63,7 +60,7 @@ const ROLE_INFO = {
   cupidon:    { name: 'Cupidon', team: 'village', icon: '💘',
                 desc: "La première nuit, désignez deux amoureux. Si l'un meurt, l'autre meurt de chagrin. Si ce sont les deux derniers survivants, ils gagnent ensemble." },
   petitefille:{ name: 'Petite Fille', team: 'village', icon: '👧',
-                desc: "La nuit, entrouvrez le rideau d'une de vos deux fenêtres (Q = gauche, D = droite, E = refermer) : vous voyez à la première personne, par une fente étroite, et entendez les loups proches (voix déformées). Bougez la souris pour regarder. Vous ne reconnaissez un loup que s'il passe tout près. Attention : les loups voient les rideaux bouger, et s'ils restent trop près, ils vous repèrent !" },
+                desc: "La nuit, entrouvrez le rideau d'une de vos deux fenêtres (Q = gauche, D = droite, E = refermer) : vous voyez à la première personne, par une fente étroite, et lisez ce que disent les loups proches. Bougez la souris pour regarder. Vous ne reconnaissez un loup que s'il passe tout près. Attention : les loups voient les rideaux bouger, et s'ils restent trop près, ils vous repèrent !" },
   spectateur: { name: 'Spectateur', team: '-', icon: '👻',
                 desc: "Vous êtes arrivé en cours de partie : vous regardez en fantôme." },
 };
@@ -82,15 +79,6 @@ app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'th
 // tolérance plus longue : un navigateur très occupé (3D, vocal, onglet en arrière-plan)
 // ne doit pas être déconnecté pour un « ping » en retard
 const io = new Server({ maxHttpBufferSize: 2e5, pingInterval: 25000, pingTimeout: 60000 });
-// serveurs pour la voix (WebRTC) : STUN public + relais TURN optionnel (variables TURN_URL, TURN_USER, TURN_PASS)
-const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
-// Relais Metered par défaut : il suffit de renseigner TURN_USER et TURN_PASS (TURN_URL est optionnel)
-const METERED_URLS = ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp',
-  'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'];
-if (process.env.TURN_USER && process.env.TURN_PASS) {
-  const urls = process.env.TURN_URL ? process.env.TURN_URL.split(',').map(u => u.trim()).filter(Boolean) : METERED_URLS;
-  ICE_SERVERS.push({ urls, username: process.env.TURN_USER.trim(), credential: process.env.TURN_PASS.trim() });
-}
 const httpServer = http.createServer(app);
 io.attach(httpServer);
 
@@ -554,16 +542,15 @@ function attach(socket, joinData) {
       const used = new Set(all().map(p => p.color));
       me = { id, name, color: COLORS.find(c => !used.has(c)) || COLORS[game.players.size % COLORS.length],
         x: CENTER.x + rnd(-120, 120), y: CENTER.y + rnd(-120, 120), alive: true, role: null,
-        house: null, lover: null, seen: {}, spectator: false, voice: false, level: user.level, bot: !!user.bot };
+        house: null, lover: null, seen: {}, spectator: false, level: user.level, bot: !!user.bot };
       if (game.phase !== 'lobby') { me.alive = false; me.spectator = true; me.role = 'spectateur'; }
       game.players.set(id, me);
       sys(`${name} rejoint le village.`);
     }
     me.socketId = socket.id;
     me.connected = true;
-    me.voice = false;
     if (!user.bot && (!game.hostId || !get(game.hostId)?.connected || get(game.hostId)?.bot)) game.hostId = id;
-    socket.emit('welcome', { id, room: code, iceServers: ICE_SERVERS, roleInfo: ROLE_INFO, world: WORLD, center: CENTER, den: DEN,
+    socket.emit('welcome', { id, room: code, roleInfo: ROLE_INFO, world: WORLD, center: CENTER, den: DEN,
       ring: HOUSE_RING, houses: game.houses, hearRadius: HEAR_RADIUS, councilRadius: COUNCIL_RADIUS, peek: { range: PEEK_RANGE, half: PEEK_HALF_ANGLE } });
     socket.emit('teleport', { x: me.x, y: me.y });
     broadcastState();
@@ -595,7 +582,7 @@ function attach(socket, joinData) {
     if (isNight() && me.alive && !(isWolf(me) && step() === 'loups') && !onPhone(me)) return sys(me.lover ? 'Vous dormez… appelez votre amoureux (touche T) pour lui parler.' : 'Vous dormez… impossible de parler la nuit.', 'warn', me.id);
     for (const q of all()) {
       if (!q.connected || !(q.id === me.id || canHear(q, me))) continue;
-      // au téléphone, les messages écrits ne vont qu'à l'amoureux (les passants n'entendent que la voix)
+      // au téléphone, les messages ne vont qu'à l'amoureux : l'appel reste secret
       if (msg.phone && q.id !== me.id && q.id !== me.lover) continue;
       if (msg.wolf && peeking(q) && dist(q, me) > PEEK_IDENTIFY) io.to(q.socketId).emit('chat', { ...msg, from: anonId(me), name: 'Loup ?', color: '#888888' });
       else io.to(q.socketId).emit('chat', msg);
@@ -683,7 +670,7 @@ function attach(socket, joinData) {
     // les amoureux sont liés tout de suite : ils peuvent s'appeler dès cette nuit
     const [a, b] = ps;
     a.lover = b.id; b.lover = a.id; game.lovers = [a.id, b.id];
-    const txt = o => `Cupidon vous a lié à ${o.name}. Si l'un de vous meurt, l'autre meurt de chagrin.\n\n📞 La nuit, appelez-vous avec la touche T… mais on vous entend depuis la rue !`;
+    const txt = o => `Cupidon vous a lié à ${o.name}. Si l'un de vous meurt, l'autre meurt de chagrin.\n\n📞 La nuit, appelez-vous avec la touche T pour vous écrire en secret.`;
     announce('💘 Vous êtes amoureux !', txt(b), a.id);
     announce('💘 Vous êtes amoureux !', txt(a), b.id);
     broadcastState(); stepDone(1.5);
@@ -770,21 +757,9 @@ function attach(socket, joinData) {
     afterDeaths(next);
   }));
 
-  // --- voix (signalisation WebRTC)
-  socket.on('voice-join', guard(() => {
-    me.voice = true;
-    socket.emit('voice-peers', all().filter(q => q.voice && q.connected && q.id !== me.id).map(q => q.id));
-  }));
-  socket.on('rtc', guard(({ to, data } = {}) => {
-    const q = get(to);
-    if (q && q.connected && q.voice) io.to(q.socketId).emit('rtc', { from: me.id, data });
-  }));
-
   socket.on('disconnect', () => {
     if (!me || me.socketId !== socket.id) return;
     me.connected = false;
-    me.voice = false;
-    io.to(code).emit('voice-gone', me.id);
     if (game.phase === 'lobby') { game.players.delete(me.id); sys(`${me.name} a quitté le village.`); }
     if (game.hostId === me.id) game.hostId = all().find(p => p.connected && !p.bot)?.id || null;
     lastActive = Date.now();
@@ -801,6 +776,17 @@ function anonId(p) {
   if (!n.anon.has(p.id)) n.anon.set(p.id, 'anon_' + Math.random().toString(36).slice(2, 8));
   return n.anon.get(p.id);
 }
+// pseudo brouillé (même longueur, mêmes majuscules) : la Petite Fille le voit flou sans pouvoir le lire
+function blurredName(p) {
+  const n = game.night;
+  if (!n) return '?';
+  if (!n.anonName) n.anonName = new Map();
+  if (!n.anonName.has(p.id)) {
+    const rl = up => String.fromCharCode((up ? 65 : 97) + Math.floor(Math.random() * 26));
+    n.anonName.set(p.id, [...p.name].map(ch => /[\p{L}\p{N}]/u.test(ch) ? rl(ch === ch.toUpperCase() && ch !== ch.toLowerCase()) : ch).join(''));
+  }
+  return n.anonName.get(p.id);
+}
 const posTimer = setInterval(() => {
   const ps = all();
   for (const p of ps) {
@@ -810,14 +796,14 @@ const posTimer = setInterval(() => {
     for (const q of ps) {
       if (!((q.connected || game.phase !== 'lobby') && canSee(p, q))) continue;
       // la Petite Fille ne voit qu'une silhouette, sauf si le loup passe tout près
-      const id = girl && q.id !== p.id && dist(p, q) > PEEK_IDENTIFY ? anonId(q) : q.id;
-      list.push([id, q.x | 0, q.y | 0]);
+      if (girl && q.id !== p.id && dist(p, q) > PEEK_IDENTIFY) list.push([anonId(q), q.x | 0, q.y | 0, blurredName(q)]);
+      else list.push([q.id, q.x | 0, q.y | 0]);
     }
     io.to(p.socketId).emit('pos', list);
   }
 }, 66);
 
-// routage de la voix (calculé par le serveur, qui connaît tous les rôles)
+// informations de nuit propres à chaque joueur
 // + détection de la Petite Fille, 5 fois par seconde
 const hearTimer = setInterval(() => {
   const ps = all();
@@ -834,23 +820,13 @@ const hearTimer = setInterval(() => {
         w.seen[girl.id] = girl.role;
         sys(`👀 Vous avez surpris la Petite Fille qui vous espionnait : c'est ${girl.name} !`, 'wolf', w.id);
       }
-      sys('😱 Les loups vous ont repérée ! Vous refermez vite la porte… mais ils savent qui vous êtes.', 'warn', girl.id);
+      sys('😱 Les loups vous ont repérée ! Vous refermez vite le rideau… mais ils savent qui vous êtes.', 'warn', girl.id);
       broadcastState();
     }
   }
   for (const p of ps) {
     if (!p.connected) continue;
-    const msg = { out: [], in: {}, disguise: isNight() && isWolf(p) && p.alive };
-    if (p.voice) for (const q of ps) {
-      if (!q.connected || !q.voice || q.id === p.id) continue;
-      if (canHear(q, p)) msg.out.push(q.id);
-      if (canHear(p, q)) {
-        let vol = 1;
-        const global = game.phase === 'lobby' || game.phase === 'end' || (!p.alive && !q.alive) || (game.phase === 'vote' && p.alive && q.alive);
-        if (!global) vol = Math.max(0, Math.min(1, 1.25 * (1 - dist(p, q) / HEAR_RADIUS)));
-        if (vol > 0) msg.in[q.id] = +vol.toFixed(2);
-      }
-    }
+    const msg = {};
     // les loups proches voient la lumière d'une porte entrouverte
     if (girl && isWolf(p) && p.alive && dist(p, girl) < AJAR_SEEN) msg.ajar = { i: girl.house.i, win: girl.peek.win };
     if (p === girl && n) { msg.detect = Math.min(1, n.detect / DETECT_TIME); msg.danger = danger; }
@@ -1049,44 +1025,17 @@ setInterval(() => {
 function lanIPs() {
   return Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i.address);
 }
-async function startHttps() {
-  try {
-    const dir = path.join(__dirname, 'cert');
-    const kp = path.join(dir, 'key.pem'), cp = path.join(dir, 'cert.pem');
-    let key, cert;
-    if (fs.existsSync(kp) && fs.existsSync(cp)) { key = fs.readFileSync(kp); cert = fs.readFileSync(cp); }
-    else {
-      const selfsigned = require('selfsigned');
-      let pems = selfsigned.generate([{ name: 'commonName', value: 'loups-garous.local' }], { days: 3650, keySize: 2048 });
-      if (pems && typeof pems.then === 'function') pems = await pems;
-      key = pems.private; cert = pems.cert;
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(kp, key); fs.writeFileSync(cp, cert);
-    }
-    const s = https.createServer({ key, cert }, app);
-    io.attach(s);
-    await new Promise((res, rej) => { s.once('error', rej); s.listen(HTTPS_PORT, res); });
-    return true;
-  } catch (e) {
-    console.warn('HTTPS indisponible :', e.message);
-    return false;
-  }
-}
-
 (async () => {
   accounts = await openAccounts();
   console.log(`  Comptes joueurs : ${accounts.kind}`);
-  console.log(`  Relais vocal (TURN) : ${ICE_SERVERS.length > 1 ? 'activé' : 'non configuré (TURN_USER / TURN_PASS)'}`);
   if (!process.env.DATABASE_URL && process.env.RENDER) console.warn('  ⚠ Pas de DATABASE_URL : les comptes seront effacés à chaque redémarrage du serveur !');
   httpServer.listen(PORT, onListen);
 })().catch(e => { console.error('Impossible d\'ouvrir la base des comptes :', e.message); process.exit(1); });
 async function onListen() {
-  const okHttps = await startHttps();
   const ips = lanIPs();
   console.log('\n  🐺  Les Loups de Brumeval — serveur lancé !\n');
   console.log(`  Sur cet ordinateur :      http://localhost:${PORT}`);
-  if (okHttps) for (const ip of ips) console.log(`  Amis sur le même réseau : https://${ip}:${HTTPS_PORT}   (accepter l'avertissement de sécurité)`);
-  else for (const ip of ips) console.log(`  Amis sur le même réseau : http://${ip}:${PORT}   (micro indisponible sans HTTPS)`);
+  for (const ip of ips) console.log(`  Amis sur le même réseau : http://${ip}:${PORT}`);
   console.log('\n  Ctrl+C pour arrêter.\n');
 }
 

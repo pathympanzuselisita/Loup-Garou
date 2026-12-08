@@ -35,7 +35,6 @@ kbd { background: #222a38; border: 1px solid #3a4150; border-radius: 4px; paddin
   border-radius: 8px; background: #0008; }
 #timerLbl.urgent { color: #ff6b5b; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
-#muteBtn.off { background: #8a2d2d; }
 
 #rolecard { position: fixed; top: 52px; left: 12px; width: 270px; background: #141a26e8; border: 1px solid #2b3446;
   border-radius: 12px; padding: 10px 12px; cursor: pointer; }

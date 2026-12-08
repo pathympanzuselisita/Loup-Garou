@@ -20,7 +20,6 @@ const keys = new Set();
 let joined = false;
 
 // ------------------------------------------------------------ connexion
-if (!window.isSecureContext) $('#secureHint').hidden = false;
 // ---- salons : code dans l'URL (?salon=ABCD) pour inviter ses amis
 let roomCode = (new URLSearchParams(location.search).get('salon') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 if (roomCode) {
@@ -123,7 +122,6 @@ $('#leaveBtn').onclick = () => { if (confirm('Quitter ce salon ?')) location.hre
 socket.on('disconnect', () => { if (joined) { $('#netLbl').hidden = false; } });
 socket.on('welcome', cfg => {
   $('#netLbl').hidden = true;
-  setTimeout(rejoinVoice, 300);
   CFG = cfg;
   roomCode = cfg.room;
   history.replaceState(null, '', `?salon=${roomCode}`);
@@ -135,16 +133,18 @@ socket.on('welcome', cfg => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
     if (S && S.phase === 'vote' && S.me.alive && id !== myId && P(id)?.alive) socket.emit('vote', id);
   } });
-  window.dbg = { get S() { return S; }, me, voice, get visible() { return visible; }, emit: (...a) => socket.emit(...a), get scene() { return scene3d; }, reconnect: () => { socket.disconnect(); setTimeout(() => socket.connect(), 1500); } };
+  window.dbg = { get S() { return S; }, me, get visible() { return visible; }, emit: (...a) => socket.emit(...a), get scene() { return scene3d; }, reconnect: () => { socket.disconnect(); setTimeout(() => socket.connect(), 1500); } };
 });
 socket.on('teleport', p => {
   me.x = p.x; me.y = p.y;
   if (scene3d) p.look === 'circle' ? scene3d.faceCenterFrom(p.x, p.y) : scene3d.faceHouseFrom(p.x, p.y);
 });
+const anonNames = new Map(); // silhouettes vues par la Petite Fille -> pseudo flou
 socket.on('pos', list => {
   visible = new Set();
-  for (const [id, x, y] of list) {
+  for (const [id, x, y, blurName] of list) {
     visible.add(id);
+    if (blurName) anonNames.set(id, blurName);
     if (id === myId) continue;
     const o = others.get(id);
     if (!o || Math.hypot(o.x - x, o.y - y) > 400) others.set(id, { x, y, tx: x, ty: y });
@@ -170,11 +170,11 @@ socket.on('emote', m => { if (scene3d) scene3d.playEmote(m.id, m.type); });
 socket.on('mailbox-open', m => { const r = R(m.role); if (scene3d) scene3d.openMailbox(m.i, `${m.name} : ${r ? r.icon + ' ' + r.name : '?'}`); });
 socket.on('sys', m => addLog(esc(m.text), m.kind === 'warn' ? 'sys warnm' : m.kind === 'phone' ? 'phone' : 'sys ' + m.kind));
 // sonnerie quand l'amoureux appelle
-let ringUntil = 0;
+let ringUntil = 0, ringCtx = null;
 socket.on('ring', () => {
   ringUntil = Date.now() + 3000;
   try {
-    const ac = voice.actx || new (window.AudioContext || window.webkitAudioContext)();
+    const ac = ringCtx || (ringCtx = new (window.AudioContext || window.webkitAudioContext)());
     for (let k = 0; k < 4; k++) {
       const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + k * .5;
       o.frequency.value = k % 2 ? 480 : 440; o.connect(g); g.connect(ac.destination);
@@ -484,7 +484,7 @@ function renderPanel() {
       const mine = S.wolfVotes && S.wolfVotes[myId];
       if (S.step !== 'loups') h += `<h4>💤 Vous dormez</h4><p>C'est le tour de ${STEP_NAMES[S.step] || '…'}. Votre tour viendra.</p>`;
       else h += `<h4>🐾 Griffez la maison de votre victime</h4><p>Sortez de chez vous et allez <b>tout près</b> de la maison de votre victime, puis appuyez sur <b>E</b> pour la griffer. Si toute la meute griffe la même maison, le choix est fait tout de suite. Si personne ne griffe, personne ne meurt.</p>
-        <p>Votre voix est déformée. Gare aux rideaux qui s'entrouvrent : la Petite Fille espionne peut-être !</p>
+        <p>Gare aux rideaux qui s'entrouvrent : la Petite Fille espionne peut-être !</p>
         ${mine ? '<p class="done">Vous avez griffé la maison de ' + esc(P(mine)?.name || '?') + '.</p>' : '<p class="warn">⚠ Vous n\'avez encore griffé aucune maison !</p>'}
         ${wolfVotesHtml()}`;
     } else if (role === 'voyante') {
@@ -517,7 +517,7 @@ function renderPanel() {
   } else if (ph === 'day') {
     const ready = S.ready || [];
     const nAlive = living.length;
-    h += `<h4>☀️ Débat</h4><p>Déplacez-vous vers les autres pour leur parler : seuls les joueurs dans votre cercle vous entendent. Accusez, défendez-vous !</p>`;
+    h += `<h4>☀️ Débat</h4><p>Déplacez-vous vers les autres pour leur parler : seuls les joueurs dans votre cercle lisent vos messages. Accusez, défendez-vous !</p>`;
     if (S.me.alive) h += `<button data-act="ready-vote" class="${ready.includes(myId) ? 'sel' : ''}" style="width:100%">${ready.includes(myId) ? '✔ Prêt à voter' : 'Passer au vote'} (${ready.length}/${Math.floor(nAlive / 2) + 1})</button>`;
     else h += '<p>👻 Vous êtes mort : vous écoutez les vivants proches et parlez aux autres fantômes.</p>';
   } else if (ph === 'vote') {
@@ -536,7 +536,7 @@ function renderPanel() {
   // téléphone des amoureux, la nuit
   if (canPhone()) {
     const l = P(S.me.lover);
-    h += `<div class="phone"><b>📞 Téléphone</b><p>${S.call ? `En ligne avec <b>${esc(l.name)}</b> : parlez au micro (ou écrivez, seul votre amoureux lit). ⚠ Ceux qui passent près de votre maison entendent vos voix !` : `Appelez ${esc(l.name)} pour vous parler cette nuit.`}</p>
+    h += `<div class="phone"><b>📞 Téléphone</b><p>${S.call ? `En ligne avec <b>${esc(l.name)}</b> : écrivez dans le chat, seul votre amoureux lit vos messages.` : `Appelez ${esc(l.name)} pour vous parler cette nuit.`}</p>
       <button data-act="phone" class="${S.call ? 'sel' : ''}" style="width:100%">${S.call ? '📵 Raccrocher (T)' : '📞 Appeler (T)'}</button></div>`;
   }
   if (isHost && ph !== 'lobby' && ph !== 'end') h += `<button class="skip" data-act="skip" style="width:100%">⏭ (Hôte) Terminer cette phase maintenant</button>`;
@@ -656,7 +656,7 @@ function frame(t) {
     else if (seerRoaming()) { const mb = nearMailbox(); msg = mb ? `📬 E : ouvrir la boîte aux lettres de ${mb.name}` : '🔮 Allez jusqu\'à une boîte aux lettres'; }
     else if (seerOutside()) msg = '🔮 Vous rentrez dormir…';
     else if (canPhone() && !(isGirlNight() && S.peek)) msg = S.call ? `📞 En ligne avec ${P(S.me.lover).name}…` : `💤 Vous dormez… (📞 T : appeler ${P(S.me.lover).name})`;
-    else msg = isGirlNight() && S.step === 'loups' ? (S.spotted ? '😱 Repérée ! Rideaux fermés.' : S.peek ? (voice.danger ? '⚠ Un loup est tout près !' : '') : '👧 Q ou D : entrouvrir le rideau gauche ou droit')
+    else msg = isGirlNight() && S.step === 'loups' ? (S.spotted ? '😱 Repérée ! Rideaux fermés.' : S.peek ? (nightInfo.danger ? '⚠ Un loup est tout près !' : '') : '👧 Q ou D : entrouvrir le rideau gauche ou droit')
       : needsAction() ? '🌙 C\'est votre tour : agissez ! →' : `💤 Vous dormez… (tour de ${STEP_NAMES[S.step] || 'la Sorcière'})`;
   }
   // bandeau d'appel des amoureux
@@ -678,12 +678,12 @@ function frame(t) {
     const b = bubbles.get(p.id);
     const rt = p.id !== myId ? roleText(p) : '';
     entities.push({ id: p.id, name: rt ? `${p.name} · ${rt}` : `${p.name} · Nv ${p.level || 1}`, color: p.color, alive: p.alive, role: S.phase === 'lobby' ? null : p.role, x: pos.x, y: pos.y,
-      isMe: p.id === myId, speaking: (voice.levels.get(p.id) || 0) > 0.04, bubble: b && b.until > now ? b.text : null,
+      isMe: p.id === myId, bubble: b && b.until > now ? b.text : null,
       votes: S.phase === 'vote' ? Object.values(S.votes || {}).filter(t => t === p.id).length : 0 });
   }
   for (const id of visible) if (id.startsWith('anon_') && others.get(id)) {
     const o = others.get(id), b = bubbles.get(id);
-    entities.push({ id, anon: true, name: '?', color: '#202026', alive: true, role: 'loup', x: o.x, y: o.y, bubble: b && b.until > now ? b.text : null });
+    entities.push({ id, anon: true, name: anonNames.get(id) || '?', color: '#202026', alive: true, role: 'loup', x: o.x, y: o.y, bubble: b && b.until > now ? b.text : null });
   }
   updateCurtainView();
   const owners = {};
@@ -691,7 +691,7 @@ function frame(t) {
   scene3d.frame(dt, {
     phase: S.phase, night: isNightPhase(), seerRoam: seerOutside(), myVote: S.phase === 'vote' ? (S.votes || {})[myId] : null, alive: S.me.alive, wolf: wolfActive(), scratched: S.scratched || [], me, entities, owners,
     peek: isGirlNight() && S.peek ? { angle: peekAngle, pitch: peekPitch, win: peekWin, half: CFG.peek.half, range: CFG.peek.range } : null,
-    ajar: voice.ajar && isNightPhase() ? voice.ajar : null,
+    ajar: nightInfo.ajar && isNightPhase() ? nightInfo.ajar : null,
     showRing: S.phase !== 'lobby' && S.phase !== 'end' && (!isNightPhase() || wolfActive() || !S.me.alive),
   });
 }
@@ -706,176 +706,11 @@ function needsAction() {
 }
 requestAnimationFrame(frame);
 
-// ============================================================= VOIX
-// Maillage WebRTC : chaque client se connecte aux autres. On n'envoie
-// notre micro qu'aux joueurs autorisés à nous entendre (règles du jeu),
-// et le volume de réception dépend de la distance.
-const voice = { on: false, track: null, wolfTrack: null, muted: false, peers: new Map(), levels: new Map(), actx: null, localAn: null,
-  out: new Set(), in: {}, disguise: false, ajar: null, danger: 0 };
+// ============================================= informations de nuit
+// envoyées par le serveur : rideau entrouvert vu par les loups, danger pour la Petite Fille
+const nightInfo = { ajar: null, danger: 0 };
 socket.on('hear', m => {
-  voice.out = new Set(m.out); voice.in = m.in; voice.disguise = m.disguise; voice.ajar = m.ajar || null; voice.danger = m.danger || 0;
+  nightInfo.ajar = m.ajar || null; nightInfo.danger = m.danger || 0;
   const bar = document.getElementById('detectBar');
   if (bar) bar.style.width = Math.round((m.detect || 0) * 100) + '%';
-  routeVoice();
 });
-
-// Déformation de la voix des loups (pitch plus grave + grondement), via AudioWorklet
-const DISGUISE_WORKLET = `
-class Disguise extends AudioWorkletProcessor {
-  constructor() { super(); this.size = 8192; this.buf = new Float32Array(this.size); this.w = 0; this.win = 1400; this.ph = 0; this.ratio = 0.7; this.t = 0; }
-  read(pos) { pos = ((pos % this.size) + this.size) % this.size; const i = Math.floor(pos), f = pos - i; return this.buf[i] * (1 - f) + this.buf[(i + 1) % this.size] * f; }
-  process(inputs, outputs) {
-    const inp = inputs[0] && inputs[0][0], outs = outputs[0];
-    if (!outs || !outs[0]) return true;
-    const out = outs[0];
-    for (let i = 0; i < out.length; i++) {
-      this.buf[this.w] = inp ? inp[i] : 0;
-      this.ph += (1 - this.ratio) / this.win; if (this.ph >= 1) this.ph -= 1;
-      const p1 = this.ph, p2 = (this.ph + 0.5) % 1;
-      let y = this.read(this.w - p1 * this.win - 1) * (1 - Math.abs(2 * p1 - 1)) + this.read(this.w - p2 * this.win - 1) * (1 - Math.abs(2 * p2 - 1));
-      this.t += 1 / sampleRate;
-      y *= 0.7 + 0.3 * Math.sin(2 * Math.PI * 38 * this.t);
-      out[i] = Math.tanh(y * 1.8) * 0.9;
-      this.w = (this.w + 1) % this.size;
-    }
-    for (let c = 1; c < outs.length; c++) outs[c].set(out);
-    return true;
-  }
-}
-registerProcessor('disguise', Disguise);`;
-async function buildDisguise(stream) {
-  try {
-    const url = URL.createObjectURL(new Blob([DISGUISE_WORKLET], { type: 'application/javascript' }));
-    await voice.actx.audioWorklet.addModule(url);
-    const src = voice.actx.createMediaStreamSource(stream);
-    const node = new AudioWorkletNode(voice.actx, 'disguise', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
-    const lp = voice.actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-    const dest = voice.actx.createMediaStreamDestination();
-    src.connect(node).connect(lp).connect(dest);
-    voice.wolfTrack = dest.stream.getAudioTracks()[0];
-  } catch (e) { console.warn('déformation indisponible', e); }
-}
-const ICE_DEFAULT = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-
-$('#voiceBtn').onclick = async () => {
-  if (voice.on) return;
-  voice.actx = new (window.AudioContext || window.webkitAudioContext)();
-  try {
-    if (!navigator.mediaDevices) throw new Error('insecure');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    voice.track = stream.getAudioTracks()[0];
-    voice.localAn = analyser(stream);
-    await buildDisguise(stream);
-    $('#muteBtn').hidden = false;
-    addLog('🎙️ Vocal activé : les joueurs proches vous entendent.', 'sys');
-  } catch (e) {
-    addLog(window.isSecureContext ? '🎙️ Micro refusé ou introuvable : mode écoute seule.' : '🎙️ Micro impossible sans HTTPS : mode écoute seule. Utilisez l\'adresse https://…:3443 du serveur.', 'sys warnm');
-  }
-  voice.on = true;
-  $('#voiceBtn').textContent = voice.track ? '🎙️ Vocal actif' : '🎧 Écoute seule';
-  $('#voiceBtn').disabled = true;
-  socket.emit('voice-join');
-};
-$('#muteBtn').onclick = () => {
-  voice.muted = !voice.muted;
-  $('#muteBtn').textContent = voice.muted ? '🔇 Micro coupé' : '🔊 Micro ouvert';
-  $('#muteBtn').classList.toggle('off', voice.muted);
-};
-// le vocal est (re)branché une fois le salon rejoint (voir 'welcome'), jamais avant
-function rejoinVoice() {
-  for (const id of [...voice.peers.keys()]) closePeer(id);
-  if (voice.on) socket.emit('voice-join');
-}
-
-function analyser(stream) {
-  try {
-    const src = voice.actx.createMediaStreamSource(stream);
-    const an = voice.actx.createAnalyser(); an.fftSize = 512;
-    src.connect(an);
-    return { an, buf: new Uint8Array(an.fftSize) };
-  } catch (e) { return null; }
-}
-function level(a) {
-  if (!a) return 0;
-  a.an.getByteTimeDomainData(a.buf);
-  let s = 0; for (const v of a.buf) { const d = (v - 128) / 128; s += d * d; }
-  return Math.sqrt(s / a.buf.length);
-}
-
-function createPeer(id, initiator) {
-  closePeer(id);
-  const pc = new RTCPeerConnection(CFG && CFG.iceServers ? { iceServers: CFG.iceServers } : ICE_DEFAULT);
-  const audio = document.createElement('audio');
-  audio.autoplay = true; audio.playsInline = true; audio.volume = 0;
-  document.body.appendChild(audio);
-  const peer = { pc, audio, sender: null, sending: null, pending: [], an: null };
-  voice.peers.set(id, peer);
-  pc.onicecandidate = e => { if (e.candidate) socket.emit('rtc', { to: id, data: { candidate: e.candidate } }); };
-  pc.ontrack = e => {
-    const st = e.streams[0] || new MediaStream([e.track]);
-    audio.srcObject = st;
-    audio.play().catch(() => {});
-    peer.an = analyser(st);
-  };
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') closePeer(id); };
-  if (initiator) {
-    const tr = pc.addTransceiver('audio', { direction: 'sendrecv' });
-    peer.sender = tr.sender;
-    pc.createOffer().then(o => pc.setLocalDescription(o)).then(() => socket.emit('rtc', { to: id, data: { sdp: pc.localDescription } })).catch(console.error);
-  }
-  return peer;
-}
-function closePeer(id) {
-  const p = voice.peers.get(id);
-  if (!p) return;
-  try { p.pc.close(); } catch (e) { /* ignore */ }
-  p.audio.remove();
-  voice.peers.delete(id);
-  voice.levels.delete(id);
-}
-socket.on('voice-peers', ids => { for (const id of ids) createPeer(id, true); });
-socket.on('voice-gone', id => closePeer(id));
-socket.on('rtc', async ({ from, data }) => {
-  if (!voice.on) return;
-  let peer = voice.peers.get(from);
-  try {
-    if (data.sdp) {
-      if (data.sdp.type === 'offer') {
-        peer = createPeer(from, false);
-        await peer.pc.setRemoteDescription(data.sdp);
-        const tr = peer.pc.getTransceivers()[0];
-        tr.direction = 'sendrecv';
-        peer.sender = tr.sender;
-        await peer.pc.setLocalDescription(await peer.pc.createAnswer());
-        socket.emit('rtc', { to: from, data: { sdp: peer.pc.localDescription } });
-      } else if (peer) await peer.pc.setRemoteDescription(data.sdp);
-      if (peer) { for (const c of peer.pending) await peer.pc.addIceCandidate(c).catch(() => {}); peer.pending = []; }
-    } else if (data.candidate && peer) {
-      if (peer.pc.remoteDescription) await peer.pc.addIceCandidate(data.candidate).catch(() => {});
-      else peer.pending.push(data.candidate);
-    }
-  } catch (e) { console.error('rtc', e); }
-});
-
-// routage audio décidé par le serveur : à qui j'envoie ma voix, et à quel volume j'entends chacun.
-// La nuit, un loup envoie sa voix déformée.
-function routeVoice() {
-  if (!voice.on) return;
-  const myTrack = voice.disguise ? (voice.wolfTrack || voice.track) : voice.track;
-  for (const [id, peer] of voice.peers) {
-    const t = voice.track && !voice.muted && voice.out.has(id) ? myTrack : null;
-    if (peer.sender && peer.sending !== t) {
-      peer.sending = t;
-      peer.sender.replaceTrack(t).catch(() => {});
-    }
-    peer.audio.volume = voice.in[id] || 0;
-  }
-}
-setInterval(routeVoice, 500);
-// niveaux sonores pour l'anneau "parle"
-setInterval(() => {
-  if (!voice.on) return;
-  voice.levels.set(myId, voice.track && !voice.muted && canHearSelf() ? level(voice.localAn) : 0);
-  for (const [id, peer] of voice.peers) voice.levels.set(id, peer.audio.volume > 0 ? level(peer.an) : 0);
-}, 100);
-function canHearSelf() { return !isNightPhase() || wolfActive() || !S.me.alive; }

@@ -10,7 +10,6 @@
   "dependencies": {
     "express": "^4.22.3",
     "pg": "^8.23.1",
-    "selfsigned": "^2.4.1",
     "socket.io": "^4.8.4",
     "three": "^0.170.0"
   }
