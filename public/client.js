@@ -129,8 +129,8 @@ function renderFriends() {
         : !inRoom && f.room ? `<button class="small primary" data-join="${esc(f.room)}">Rejoindre</button>` : '';
       return `<div class="friend-row"><span class="dot ${f.online ? 'on' : ''}"></span><div class="friend-info"><b>${esc(f.name)}</b><small>Niveau ${f.level} · ${st}</small></div>${btn}</div>`;
     }).join('');
-    card.innerHTML = `<h3>👥 Amis PGU</h3><p class="pgu-hint">${inRoom ? `Invitez vos amis connectés dans le salon ${roomCode}.` : 'Vos amis de Pathy\'s Gaming Universe qui jouent aux Loups de Brumeval.'}</p>
-      <div class="friends-list">${rows || '<p class="pgu-hint">Aucun de vos amis PGU n\'a encore joué aux Loups de Brumeval.</p>'}</div>
+    card.innerHTML = `<h3>👥 Amis PGU</h3><p class="pgu-hint">${inRoom ? `Invitez vos amis connectés dans le salon ${roomCode}.` : 'Vos amis de Pathy\'s Gaming Universe qui jouent au Loup de Brumeval.'}</p>
+      <div class="friends-list">${rows || '<p class="pgu-hint">Aucun de vos amis PGU n\'a encore joué au Loup de Brumeval.</p>'}</div>
       ${d.missing ? `<p class="pgu-hint">${d.missing} ami${d.missing > 1 ? 's' : ''} PGU ${d.missing > 1 ? 'n\'ont' : 'n\'a'} pas encore de compte ici.</p>` : ''}
       <div class="pgu-actions"><button class="small" data-pgu>Ajouter des amis sur PGU ↗</button><button class="small" data-close>Fermer</button></div>`;
   });
@@ -172,7 +172,7 @@ socket.on('welcome', cfg => {
   roomCode = cfg.room;
   history.replaceState(null, '', `?salon=${roomCode}`);
   $('#roomBtn').textContent = `🔑 Salon ${roomCode} · 📋 Copier le lien`;
-  document.title = `Salon ${roomCode} — Les Loups de Brumeval`;
+  document.title = `Salon ${roomCode} — Le Loup de Brumeval`;
   $('#login').hidden = true;
   $('#game').hidden = false;
   if (!scene3d) scene3d = createScene(cv, cfg, { onPick: id => {

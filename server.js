@@ -1,7 +1,7 @@
 'use strict';
 // =====================================================================
-//  Les Loups de Brumeval — jeu de loups-garous multijoueur
-//  avec chat de proximité et actions de nuit chronométrées
+//  Le Loup de Brumeval — jeu de loups-garous multijoueur
+//  avec actions de nuit chronométrées
 // =====================================================================
 const express = require('express');
 const http = require('http');
@@ -480,7 +480,7 @@ function startHunter(next) {
 function startDay() {
   game.phase = 'day';
   game.readyVote.clear();
-  sys('🗣️ Débat : déplacez-vous pour parler aux autres (chat de proximité). Le vote suivra.', 'phase');
+  sys('🗣️ Débat : déplacez-vous pour parler aux autres. Le vote suivra.', 'phase');
   setTimer(game.settings.timers.day, startVote);
   broadcastState();
 }
@@ -1161,7 +1161,7 @@ function lanIPs() {
 })().catch(e => { console.error('Impossible d\'ouvrir la base des comptes :', e.message); process.exit(1); });
 async function onListen() {
   const ips = lanIPs();
-  console.log('\n  🐺  Les Loups de Brumeval — serveur lancé !\n');
+  console.log('\n  🐺  Le Loup de Brumeval — serveur lancé !\n');
   console.log(`  Sur cet ordinateur :      http://localhost:${PORT}`);
   for (const ip of ips) console.log(`  Amis sur le même réseau : http://${ip}:${PORT}`);
   console.log('\n  Ctrl+C pour arrêter.\n');

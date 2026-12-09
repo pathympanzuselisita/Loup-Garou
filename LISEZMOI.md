@@ -1,6 +1,6 @@
-<p align="center"><img src="public/img/logo.png" alt="Les Loups de Brumeval" width="320"></p>
+<p align="center"><img src="public/img/logo.png" alt="Le Loup de Brumeval" width="320"></p>
 
-# 🐺 Les Loups de Brumeval
+# 🐺 Le Loup de Brumeval
 
 🎮 **Jouer en ligne : https://loups-de-brumeval.onrender.com**
 
