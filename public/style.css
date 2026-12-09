@@ -238,3 +238,8 @@ body.touch #modal .box button, body.touch #devModal button { padding: 12px 14px;
   body.touch #centerMsg { top: 38%; font-size: 15px; }
   body.touch #modal .box { max-height: 90vh; overflow-y: auto; padding: 14px; }
 }
+/* accueil sur téléphone en paysage : logo plus petit pour voir les boutons */
+@media (max-height: 520px) {
+  #login h1.logo { width: min(150px, 34vh); margin-top: -4px; }
+  #login .card { padding: 14px 18px; gap: 8px; }
+}
