@@ -1,3 +1,5 @@
+<p align="center"><img src="public/img/logo.png" alt="Les Loups de Brumeval" width="320"></p>
+
 # 🐺 Les Loups de Brumeval
 
 🎮 **Jouer en ligne : https://loups-de-brumeval.onrender.com**
