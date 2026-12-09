@@ -153,3 +153,23 @@ button.small { padding: 4px 8px; font-size: 12px; background: #2c3242; }
 #panelBody .devbots { background: #2a2410; border: 1px solid #c79a2b; border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
 
 #netLbl { background: #8a2d2d; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 8px; animation: pulse 1s infinite; }
+
+/* ---------- Profil PGU (Pathy's Gaming Universe) ---------- */
+.pgu-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.pgu-btn img { height: 22px; width: auto; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+.pgu-hint { font-size: 13px; opacity: .75; text-align: center; line-height: 1.45; margin: 8px 0; }
+.link-danger { background: none; border: 0; color: #ff8a80; font-size: 12px; text-decoration: underline; cursor: pointer; margin-top: 8px; padding: 0; }
+.pgu-modal { position: fixed; inset: 0; z-index: 50; background: rgba(5,5,10,.72); display: grid; place-items: center; padding: 16px; }
+.pgu-modal[hidden], .invite-card[hidden] { display: none; }
+.pgu-card { width: min(420px, 100%); max-height: 86vh; overflow-y: auto; background: #12131a; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; padding: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.pgu-card h3 { margin: 0 0 4px; }
+.friends-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.friend-row { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.04); border-radius: 10px; padding: 8px 10px; }
+.friend-row .dot { width: 9px; height: 9px; border-radius: 50%; background: #555; flex: none; }
+.friend-row .dot.on { background: #3ddc84; box-shadow: 0 0 6px #3ddc84; }
+.friend-info { flex: 1; display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.friend-info small { opacity: .7; font-size: 12px; }
+.pgu-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.invite-card { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; align-items: center; gap: 10px; background: #12131a; border: 1px solid #b8432e; border-radius: 14px; padding: 10px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6); max-width: calc(100vw - 32px); }
+.invite-card div { display: flex; flex-direction: column; text-align: left; }
+.invite-card small { opacity: .7; font-size: 12px; }

@@ -9,6 +9,7 @@ const path = require('path');
 const os = require('os');
 const { Server } = require('socket.io');
 const { openAccounts } = require('./accounts');
+const pgu = require('./pgu');
 const crypto = require('crypto');
 const devFails = new Map();
 let accounts = null; // ouvert au démarrage
@@ -82,6 +83,7 @@ const COLORS = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4'
 // --------------------------------------------------------------- serveur
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
+app.get('/api/pgu', (req, res) => res.json({ url: pgu.PGU_URL, game: pgu.GAME }));
 app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three', 'build')));
 // tolérance plus longue : un navigateur très occupé (3D, vocal, onglet en arrière-plan)
 // ne doit pas être déconnecté pour un « ping » en retard
@@ -1037,8 +1039,44 @@ io.on('connection', socket => {
   const reply = (ack, p) => p.then(r => typeof ack === 'function' && ack(r)).catch(e => typeof ack === 'function' && ack({ error: e.message || 'Erreur du serveur.' }));
   const signedIn = res => { socket.data.user = res.user; if (res.token) socket.data.token = res.token; return res; };
   // ---- comptes
-  socket.on('register', ({ name, password } = {}, ack) => reply(ack, accounts.register(name, password, ip).then(signedIn)));
-  socket.on('login', ({ name, password } = {}, ack) => reply(ack, accounts.login(name, password, ip).then(signedIn)));
+  // Les comptes se créent et se connectent sur le launcher PGU (un seul profil pour tous les jeux)
+  const PGU_ONLY = Promise.reject(new Error('Les comptes se créent maintenant sur Pathy\'s Gaming Universe : utilisez « Se connecter avec PGU ».'));
+  PGU_ONLY.catch(() => {});
+  socket.on('register', (d, ack) => reply(ack, PGU_ONLY));
+  socket.on('login', (d, ack) => reply(ack, PGU_ONLY));
+  socket.on('pgu-login', (badge, ack) => reply(ack, (async () => {
+    const now = Date.now();
+    if (now - (socket.data.lastPgu || 0) < 1000) throw new Error('Doucement…');
+    socket.data.lastPgu = now;
+    let c;
+    try { c = await pgu.verify(badge); } catch (e) { console.error('PGU :', e.message); throw new Error('Le service PGU ne répond pas, réessayez dans un instant.'); }
+    if (!c) throw new Error('Lien de connexion PGU invalide ou expiré : relancez le jeu depuis le launcher.');
+    return signedIn(await accounts.pguLogin(c));
+  })()));
+  socket.on('delete-account', (confirm, ack) => reply(ack, (async () => {
+    if (!socket.data.user) throw new Error('Non connecté.');
+    await accounts.deleteAccount(socket.data.user.id, confirm);
+    socket.data.user = null;
+    return { ok: true };
+  })()));
+  // ---- amis PGU : en ligne ? dans quel salon ? (+ invitations)
+  const presence = uid => { let online = false, room = null; for (const s of io.sockets.sockets.values()) if (s.data.user?.id === uid) { online = true; room = s.data.room || room; } return { online, room }; };
+  socket.on('pgu-friends', (x, ack) => reply(ack, (async () => {
+    if (!socket.data.user) throw new Error('Non connecté.');
+    const { friends, missing } = await accounts.pguFriends(socket.data.user.id);
+    return { missing, friends: friends.map(f => ({ ...f, ...presence(f.id) })) };
+  })()));
+  socket.on('pgu-invite', (friendId, ack) => reply(ack, (async () => {
+    const me = socket.data.user, code = socket.data.room, now = Date.now();
+    if (!me || !code) throw new Error('Rejoignez d\'abord un salon.');
+    if (now - (socket.data.lastInvite || 0) < 1500) throw new Error('Doucement…');
+    socket.data.lastInvite = now;
+    const { friends } = await accounts.pguFriends(me.id);
+    if (!friends.some(f => f.id === friendId)) throw new Error('Ce joueur n\'est pas dans vos amis PGU.');
+    let sent = 0;
+    for (const s of io.sockets.sockets.values()) if (s.data.user?.id === friendId && s.data.room !== code) { s.emit('pgu-invite', { from: me.name, code }); sent++; }
+    return { sent };
+  })()));
   socket.on('resume', (token, ack) => reply(ack, accounts.resume(token).then(user => {
     if (!user) return { error: 'Session expirée, reconnectez-vous.' };
     return signedIn({ user });

@@ -18,20 +18,17 @@
     <p id="inviteHint" class="invite" hidden></p>
     <!-- connexion / inscription -->
     <div id="authBox" hidden>
-      <div class="tabs"><button id="tabLogin" class="tab on">Connexion</button><button id="tabRegister" class="tab">Créer un compte</button></div>
-      <form id="authForm" autocomplete="on">
-        <input id="userIn" name="username" maxlength="16" placeholder="Pseudo" autocomplete="username" spellcheck="false">
-        <input id="passIn" name="password" type="password" maxlength="100" placeholder="Mot de passe" autocomplete="current-password">
-        <input id="pass2In" type="password" maxlength="100" placeholder="Confirmer le mot de passe" autocomplete="new-password" hidden>
-        <button id="authBtn" class="primary" type="submit">Se connecter</button>
-      </form>
+      <!-- Un seul profil pour tous les jeux : connexion via le launcher PGU (Pathy's Gaming Universe) -->
+      <button id="pguBtn" class="primary pgu-btn" type="button"><img src="img/pgu-logo.png" alt="">Se connecter avec PGU</button>
+      <p class="pgu-hint">Un seul profil pour tous les jeux de <b>Pathy's Gaming Universe</b> : créez-le une fois, jouez partout.</p>
     </div>
     <!-- accueil une fois connecté -->
     <div id="homeBox" hidden>
       <div class="account">
-        <div class="acc-top"><span class="acc-name" id="accName"></span><span class="acc-lv" id="accLv"></span><button id="logoutBtn" class="small" type="button">Se déconnecter</button></div>
+        <div class="acc-top"><span class="acc-name" id="accName"></span><span class="acc-lv" id="accLv"></span><button id="friendsBtn" class="small" type="button">👥 Amis PGU</button><button id="logoutBtn" class="small" type="button">Se déconnecter</button></div>
         <div class="xpbar"><div id="accXp"></div></div>
         <div class="acc-stats" id="accStats"></div>
+        <button id="deleteBtn" class="link-danger" type="button">Supprimer mon compte</button>
       </div>
       <button id="createBtn" class="primary">🏡 Créer une partie</button>
       <div class="or"><span>ou rejoindre avec un code</span></div>
@@ -53,6 +50,10 @@
   </div>
 </div>
 
+<!-- Amis PGU -->
+<div id="friendsModal" class="pgu-modal" hidden><div class="pgu-card" id="friendsCard"></div></div>
+<div id="inviteCard" class="invite-card" hidden></div>
+
 <div id="game" hidden>
   <canvas id="cv"></canvas>
   <div id="topbar">
@@ -61,6 +62,7 @@
     <span id="netLbl" hidden>🔌 Reconnexion…</span>
     <span class="grow"></span>
     <button id="roomBtn" title="Copier le lien d'invitation">🔑 Salon</button>
+    <button id="inviteBtn" title="Inviter un ami PGU">👥</button>
     <button id="leaveBtn" title="Quitter le salon">🚪</button>
   </div>
   <div id="rolecard" hidden></div>

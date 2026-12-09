@@ -129,3 +129,14 @@ Le rendu 3D utilise Three.js (inclus, fonctionne sans Internet). Une carte graph
 est conseillée ; sur un vieux PC, réduisez la taille de la fenêtre si c'est lent.
 
 Port modifiable : `PORT=4000 npm start`
+
+## Profil PGU (Pathy's Gaming Universe)
+
+Les comptes se créent sur le launcher **PGU** : un seul profil pour tous les jeux.
+Le launcher ouvre le jeu avec un badge signé (`#pgu=…`) ; le serveur le vérifie (`pgu.js`, clé publique
+du launcher sur `/api/public-key`) puis connecte le joueur à son compte, créé au premier passage avec le pseudo PGU.
+Le pseudo suit les changements faits sur PGU. Le panneau « 👥 Amis PGU » montre les amis connectés et leur salon
+(Rejoindre / Inviter). « Supprimer mon compte » efface le compte du jeu (confirmation : retaper son pseudo).
+
+- Variable d'environnement facultative : `PGU_URL` (adresse du launcher, par défaut `https://pathysgaminguniverse.netlify.app`).
+- Les anciens événements `register` et `login` sont désactivés.

@@ -29,34 +29,14 @@ if (roomCode) {
 }
 function loginError(msg) { const el = $('#loginErr'); el.textContent = msg || ''; el.hidden = !msg; }
 
-// ---- comptes : connexion / inscription
-let registerMode = false;
-function setMode(reg) {
-  registerMode = reg;
-  $('#tabLogin').classList.toggle('on', !reg); $('#tabRegister').classList.toggle('on', reg);
-  $('#pass2In').hidden = !reg;
-  $('#passIn').autocomplete = reg ? 'new-password' : 'current-password';
-  $('#authBtn').textContent = reg ? 'Créer mon compte' : 'Se connecter';
-  loginError('');
-}
-$('#tabLogin').onclick = () => setMode(false);
-$('#tabRegister').onclick = () => setMode(true);
-$('#authForm').addEventListener('submit', e => {
-  e.preventDefault();
-  const name = $('#userIn').value.trim(), password = $('#passIn').value;
-  if (!name || !password) return loginError('Entrez votre pseudo et votre mot de passe.');
-  if (registerMode && password !== $('#pass2In').value) return loginError('Les deux mots de passe ne correspondent pas.');
-  $('#authBtn').disabled = true;
-  socket.emit(registerMode ? 'register' : 'login', { name, password }, res => {
-    $('#authBtn').disabled = false;
-    if (!res || res.error) return loginError(res ? res.error : 'Erreur du serveur.');
-    token = res.token;
-    try { localStorage.setItem('lg-token', token); } catch (err) { /* ignore */ }
-    $('#passIn').value = $('#pass2In').value = '';
-    signedIn(res.user);
-  });
-});
-function showAuth() { $('#authBox').hidden = false; $('#homeBox').hidden = true; setTimeout(() => $('#userIn').focus(), 50); }
+// ---- comptes : connexion avec le profil PGU (Pathy's Gaming Universe)
+// Le launcher PGU ouvre le jeu avec un badge signé (#pgu=…), échangé ici contre une session.
+let PGU_URL = 'https://pathysgaminguniverse.netlify.app';
+const pguReady = fetch('/api/pgu').then(r => r.json()).then(c => { PGU_URL = c.url; }).catch(() => {});
+let pguBadge = (/[#&]pgu=([A-Za-z0-9_\-.]+)/.exec(location.hash) || [])[1] || null;
+if (pguBadge) history.replaceState(null, '', location.pathname + location.search); // le badge ne reste pas dans l'adresse
+$('#pguBtn').onclick = async () => { await pguReady; location.href = `${PGU_URL}/?connect=loups`; };
+function showAuth() { $('#authBox').hidden = false; $('#homeBox').hidden = true; }
 function renderAccount() {
   if (!account) return;
   $('#accName').textContent = '👤 ' + account.name;
@@ -97,8 +77,18 @@ $('#createBtn').onclick = () => {
   });
 };
 socket.on('join-error', msg => { joined = false; loginError(msg); });
-// à chaque (re)connexion : on reprend la session, puis le salon si on y était
+// à chaque (re)connexion : badge PGU éventuel, puis on reprend la session, puis le salon si on y était
 socket.on('connect', () => {
+  if (pguBadge) {
+    const b = pguBadge; pguBadge = null;
+    return socket.emit('pgu-login', b, res => {
+      if (!res || res.error) { loginError(res ? res.error : 'Erreur du serveur.'); return showAuth(); }
+      token = res.token;
+      try { localStorage.setItem('lg-token', token); } catch (err) { /* ignore */ }
+      signedIn(res.user);
+      if (roomCode) join(roomCode);
+    });
+  }
   if (!token) return showAuth();
   socket.emit('resume', token, res => {
     if (!res || res.error) {
@@ -111,6 +101,62 @@ socket.on('connect', () => {
     if (joined) socket.emit('join', { room: roomCode });
   });
 });
+// ---- supprimer son compte (confirmation : retaper son pseudo)
+$('#deleteBtn').onclick = () => {
+  if (!account) return;
+  const c = prompt(`Supprimer définitivement votre compte (niveau, XP, victoires) ? Votre profil PGU n'est pas touché.\n\nTapez « ${account.name} » pour confirmer :`);
+  if (c === null) return;
+  socket.emit('delete-account', c, res => {
+    if (!res || res.error) return loginError(res ? res.error : 'Erreur du serveur.');
+    token = null; account = null;
+    try { localStorage.removeItem('lg-token'); } catch (e) { /* ignore */ }
+    showAuth(); loginError(''); alert('Votre compte a été supprimé.');
+  });
+};
+
+// ---- amis PGU : qui est connecté, dans quel salon ; rejoindre / inviter
+let friendsTimer = null;
+function closeFriends() { $('#friendsModal').hidden = true; clearInterval(friendsTimer); }
+function openFriends() { $('#friendsModal').hidden = false; renderFriends(); clearInterval(friendsTimer); friendsTimer = setInterval(renderFriends, 8000); }
+function renderFriends() {
+  socket.emit('pgu-friends', null, d => {
+    const card = $('#friendsCard');
+    if (!d || d.error) { card.innerHTML = `<p>${esc(d ? d.error : 'Erreur du serveur.')}</p><button class="small" data-close>Fermer</button>`; return; }
+    const inRoom = joined && roomCode;
+    const rows = d.friends.sort((a, b) => b.online - a.online).map(f => {
+      const st = !f.online ? 'hors ligne' : f.room ? `dans le salon ${f.room}` : 'en ligne';
+      const btn = inRoom && f.online && f.room !== roomCode ? `<button class="small" data-invite="${esc(f.id)}">Inviter</button>`
+        : !inRoom && f.room ? `<button class="small primary" data-join="${esc(f.room)}">Rejoindre</button>` : '';
+      return `<div class="friend-row"><span class="dot ${f.online ? 'on' : ''}"></span><div class="friend-info"><b>${esc(f.name)}</b><small>Niveau ${f.level} · ${st}</small></div>${btn}</div>`;
+    }).join('');
+    card.innerHTML = `<h3>👥 Amis PGU</h3><p class="pgu-hint">${inRoom ? `Invitez vos amis connectés dans le salon ${roomCode}.` : 'Vos amis de Pathy\'s Gaming Universe qui jouent aux Loups de Brumeval.'}</p>
+      <div class="friends-list">${rows || '<p class="pgu-hint">Aucun de vos amis PGU n\'a encore joué aux Loups de Brumeval.</p>'}</div>
+      ${d.missing ? `<p class="pgu-hint">${d.missing} ami${d.missing > 1 ? 's' : ''} PGU ${d.missing > 1 ? 'n\'ont' : 'n\'a'} pas encore de compte ici.</p>` : ''}
+      <div class="pgu-actions"><button class="small" data-pgu>Ajouter des amis sur PGU ↗</button><button class="small" data-close>Fermer</button></div>`;
+  });
+}
+$('#friendsCard').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.close !== undefined) return closeFriends();
+  if (t.dataset.pgu !== undefined) return pguReady.then(() => window.open(PGU_URL, '_blank', 'noopener'));
+  if (t.dataset.join) { closeFriends(); return join(t.dataset.join); }
+  if (t.dataset.invite) socket.emit('pgu-invite', t.dataset.invite, res => { t.textContent = res && !res.error ? (res.sent ? 'Invité ✓' : 'Indisponible') : (res ? res.error : 'Erreur'); });
+});
+$('#friendsModal').onclick = e => { if (e.target.id === 'friendsModal') closeFriends(); };
+$('#friendsBtn').onclick = openFriends;
+$('#inviteBtn').onclick = openFriends;
+socket.on('pgu-invite', inv => {
+  const c = $('#inviteCard');
+  c.innerHTML = `<div><b>${esc(inv.from)} vous invite</b><small>Salon ${esc(inv.code)}</small></div><button class="small primary" id="invYes">Rejoindre</button><button class="small" id="invNo">Plus tard</button>`;
+  c.hidden = false; clearTimeout(c._t); c._t = setTimeout(() => { c.hidden = true; }, 30000);
+  $('#invNo').onclick = () => { c.hidden = true; };
+  $('#invYes').onclick = () => {
+    c.hidden = true;
+    if (joined) location.href = `${location.pathname}?salon=${inv.code}`; // on quitte le salon actuel pour celui de l'ami
+    else join(inv.code);
+  };
+});
+
 function inviteLink() { return `${location.origin}${location.pathname}?salon=${roomCode}`; }
 $('#roomBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(inviteLink()); $('#roomBtn').textContent = '✅ Lien copié !'; }

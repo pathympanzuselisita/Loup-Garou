@@ -54,8 +54,11 @@ function fileStore() {
     kind: 'fichier local',
     async userByName(nameLower) { return Object.values(db.users).find(u => u.name_lower === nameLower) || null; },
     async userById(id) { return db.users[id] || null; },
+    async userByPgu(pguId) { return Object.values(db.users).find(u => u.pgu_id === pguId) || null; },
+    async usersByPgu(ids) { return Object.values(db.users).filter(u => u.pgu_id && ids.includes(u.pgu_id)); },
     async createUser(u) { db.users[u.id] = u; save(); return u; },
     async updateUser(id, f) { Object.assign(db.users[id], f); save(); },
+    async deleteUser(id) { delete db.users[id]; for (const [t, s] of Object.entries(db.sessions)) if (s.user_id === id) delete db.sessions[t]; save(); },
     async createSession(token, userId, expires) { db.sessions[token] = { user_id: userId, expires_at: expires }; save(); },
     async session(token) { const s = db.sessions[token]; return s && new Date(s.expires_at) > new Date() ? s : null; },
     async deleteSession(token) { delete db.sessions[token]; save(); },
@@ -74,17 +77,24 @@ async function pgStore(url) {
     token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL)`);
   await pool.query('DELETE FROM sessions WHERE expires_at < now()');
+  // Profil PGU (Pathy's Gaming Universe) relié au compte
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS pgu_id TEXT');
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS pgu_friends TEXT');
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS users_pgu ON users (pgu_id)');
   const one = async (q, v) => (await pool.query(q, v)).rows[0] || null;
   return {
     kind: 'PostgreSQL',
     userByName: n => one('SELECT * FROM users WHERE name_lower = $1', [n]),
     userById: id => one('SELECT * FROM users WHERE id = $1', [id]),
+    userByPgu: pguId => one('SELECT * FROM users WHERE pgu_id = $1', [pguId]),
+    async usersByPgu(ids) { return (await pool.query('SELECT * FROM users WHERE pgu_id = ANY($1::text[])', [ids])).rows; },
     async createUser(u) {
-      await pool.query('INSERT INTO users (id, name, name_lower, hash, salt) VALUES ($1,$2,$3,$4,$5)', [u.id, u.name, u.name_lower, u.hash, u.salt]);
+      await pool.query('INSERT INTO users (id, name, name_lower, hash, salt, pgu_id) VALUES ($1,$2,$3,$4,$5,$6)', [u.id, u.name, u.name_lower, u.hash, u.salt, u.pgu_id || null]);
       return u;
     },
+    async deleteUser(id) { await pool.query('DELETE FROM users WHERE id = $1', [id]); }, // sessions supprimées en cascade
     async updateUser(id, f) {
-      const keys = Object.keys(f).filter(k => ['xp', 'games', 'wins', 'skin'].includes(k));
+      const keys = Object.keys(f).filter(k => ['xp', 'games', 'wins', 'skin', 'name', 'name_lower', 'pgu_friends'].includes(k));
       if (!keys.length) return;
       await pool.query(`UPDATE users SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...keys.map(k => f[k])]);
     },
@@ -137,6 +147,45 @@ async function openAccounts() {
       return user ? publicUser(user) : null;
     },
     async logout(token) { if (token) await store.deleteSession(String(token)); },
+
+    // Connexion avec un badge PGU vérifié (voir pgu.js) : compte créé au premier passage, pseudo et amis repris de PGU
+    async pguLogin(c) {
+      const NAME = /^[A-Za-zÀ-ÿ0-9_-]{3,16}$/;
+      const freeName = async (base, selfId) => {
+        let name = NAME.test(base) ? base : 'Joueur', i = 1;
+        for (;;) {
+          const other = await store.userByName(name.toLowerCase());
+          if (!other || other.id === selfId) return name;
+          const n = String(++i); name = base.slice(0, 16 - n.length) + n; // déjà pris ici : Pathy -> Pathy2
+        }
+      };
+      let user = await store.userByPgu(c.sub);
+      if (!user) {
+        const name = await freeName(c.name);
+        const { hash, salt } = hashPassword(crypto.randomBytes(24).toString('hex')); // pas de mot de passe propre au jeu
+        user = await store.createUser({ id: 'u' + crypto.randomBytes(9).toString('hex'), name, name_lower: name.toLowerCase(), hash, salt, xp: 0, games: 0, wins: 0, skin: 'classique', pgu_id: c.sub });
+      } else if (user.name !== c.name) { // pseudo changé sur PGU
+        const name = await freeName(c.name, user.id);
+        if (name !== user.name) { await store.updateUser(user.id, { name, name_lower: name.toLowerCase() }); user = { ...user, name, name_lower: name.toLowerCase() }; }
+      }
+      if (Array.isArray(c.friends)) await store.updateUser(user.id, { pgu_friends: JSON.stringify(c.friends.filter(x => typeof x === 'string' && x.length <= 64).slice(0, 300)) });
+      return newSession(user);
+    },
+    // Amis PGU qui ont déjà un compte dans le jeu (+ nombre de ceux qui ne sont pas encore venus)
+    async pguFriends(userId) {
+      const u = await store.userById(userId);
+      let ids = []; try { ids = JSON.parse(u?.pgu_friends || '[]'); } catch (e) { /* liste vide */ }
+      if (!ids.length) return { friends: [], missing: 0 };
+      const rows = await store.usersByPgu(ids);
+      return { friends: rows.map(publicUser).sort((a, b) => a.name.localeCompare(b.name, 'fr')), missing: ids.length - rows.length };
+    },
+    // Supprimer son compte (confirmation : retaper son pseudo)
+    async deleteAccount(userId, confirm) {
+      const u = await store.userById(userId);
+      if (!u) throw new Error('Compte introuvable.');
+      if (String(confirm || '').trim().toLowerCase() !== u.name.toLowerCase()) throw new Error('Tapez votre pseudo exactement pour confirmer.');
+      await store.deleteUser(userId);
+    },
     // fin de partie : ajoute l'XP et renvoie { user, gained, levelUp }
     async reward(userId, { won, survived }) {
       const u = await store.userById(userId);
