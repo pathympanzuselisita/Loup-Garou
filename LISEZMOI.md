@@ -98,6 +98,9 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 |---|---|
 | 🐺 Loup-Garou | Griffe chaque nuit la maison de sa victime |
 | 🧑‍🌾 Villageois | Aucun, mais vote le jour |
+| 🛡️ Garde | Chaque nuit, protège un joueur (E devant sa maison, lui-même compris) contre les loups, l'Assassin et le feu ; jamais la même personne deux nuits d'affilée |
+| 🗡️ Assassin | **Joue seul.** Poignarde un joueur chaque nuit (la Sorcière ne peut pas le sauver, le Garde si). Les loups ne peuvent pas le tuer ; le vote, si. Gagne s'il est le dernier survivant |
+| 🔥 Pyromane | **Joue seul.** Huile 1 ou 2 maisons par nuit ; une seule fois par partie, allume son briquet : tous les huilés brûlent à l'aube. Gagne s'il est le dernier survivant |
 | 🔮 Voyante | La nuit, sort de chez elle et ouvre la boîte aux lettres d'une maison (E) pour lire le rôle de l'habitant, puis rentre dormir. Les rôles découverts restent affichés pour elle |
 | 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
 | 🏹 Chasseur | En mourant, abat un joueur |
@@ -109,6 +112,12 @@ qu'eux ; un couple d'amoureux s'il est seul survivant.
 
 L'hôte (👑, premier connecté) règle le nombre de loups, les rôles et les chronos, et peut
 écourter une phase avec le bouton « Terminer cette phase ».
+
+## Créer un serveur sur Render
+
+Le dépôt contient un fichier `render.yaml` : sur https://dashboard.render.com, **New → Blueprint**,
+choisir ce dépôt, puis renseigner `DATABASE_URL` (base des comptes) et `DEV_CODE` (code du mode
+développeur) quand Render les demande.
 
 ## Options
 

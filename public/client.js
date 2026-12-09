@@ -230,7 +230,7 @@ function openDev() {
   if (!devOk) setTimeout(() => $('#devCode').focus(), 50);
   if (CFG_ROLES && !$('#devRole').options[1]) {
     for (const [k, r] of Object.entries(CFG_ROLES)) if (k !== 'spectateur') $('#devRole').add(new Option(`${r.icon} ${r.name}`, k));
-    $('#devRoles').innerHTML = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille'].map(k =>
+    $('#devRoles').innerHTML = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'].map(k =>
       `<label><input type="checkbox" data-devrole="${k}" checked> ${CFG_ROLES[k].icon} ${CFG_ROLES[k].name}</label>`).join('');
   }
 }
@@ -284,6 +284,7 @@ window.addEventListener('keydown', e => {
     const mb = nearMailbox(); if (mb) socket.emit('seer-mailbox', mb.house.i);
     const hs = nearHouseToScratch(); if (hs) socket.emit('scratch', hs.house.i);
     const wt = witchTarget(); if (wt) socket.emit('witch-house', wt.p.house.i);
+    const rt = roleTarget(); if (rt && rt.label.includes('E :')) socket.emit('house-act', rt.p.house.i);
   }
   if (e.key.toLowerCase() === 't' && !e.repeat && canPhone()) socket.emit('phone');
   keys.add(e.key.toLowerCase());
@@ -345,7 +346,7 @@ const amWolf = () => S && S.me.role === 'loup';
 function canMoveClient() {
   if (!S) return false;
   if (S.phase === 'lobby' || S.phase === 'end' || !S.me.alive) return true;
-  if (isNightPhase()) return wolfActive() || seerRoaming() || witchRoaming();
+  if (isNightPhase()) return !!S.canMove; // le serveur sait qui a le droit de sortir
   if (S.phase === 'vote') return false; // on ne quitte pas le cercle du conseil
   return true;
 }
@@ -363,7 +364,25 @@ function nearHouseToScratch() {
   }
   return best;
 }
-const STEP_NAMES = { cupidon: '💘 Cupidon', voyante: '🔮 la Voyante', loups: '🐺 les Loups-Garous' };
+const STEP_NAMES = { cupidon: '💘 Cupidon', voyante: '🔮 la Voyante', garde: '🛡️ le Garde', assassin: '🗡️ l\'Assassin', pyromane: '🔥 le Pyromane', loups: '🐺 les Loups-Garous' };
+// Garde / Assassin / Pyromane dehors pendant leur tour : maison la plus proche et action possible
+const roleOut = () => S && S.phase === 'night' && S.me.alive && S.step === S.me.role && ['garde', 'assassin', 'pyromane'].includes(S.me.role) && S.canMove;
+function roleTarget() {
+  if (!roleOut()) return null;
+  let best = null, bd = 115;
+  for (const p of S.players) {
+    if (!p.house || !p.alive) continue;
+    const d = Math.hypot(p.house.x - me.x, p.house.y - me.y);
+    if (d < bd) { bd = d; best = p; }
+  }
+  if (!best) return null;
+  const r = S.me.role;
+  if (r === 'garde') return best.id === (S.guard && S.guard.last) ? { p: best, label: `🚫 Déjà protégé la nuit dernière` } : { p: best, label: `🛡️ E : protéger ${best.id === myId ? 'votre maison' : best.name}` };
+  if (best.id === myId) return null;
+  if (r === 'assassin') return { p: best, label: `🗡️ E : poignarder ${best.name}` };
+  if (r === 'pyromane') return (S.pyro.oiled || []).includes(best.id) ? { p: best, label: '🛢️ Déjà huilée' } : { p: best, label: `🛢️ E : huiler la maison de ${best.name}` };
+  return null;
+}
 function mailboxPos(h) { const sf = Math.sin(h.face), cf = Math.cos(h.face); return { x: h.x + 50 * sf + 72 * cf, y: h.y - 50 * cf + 72 * sf }; }
 // boîte aux lettres la plus proche (habitée par un autre joueur vivant)
 function nearMailbox() {
@@ -397,7 +416,7 @@ function witchTarget() {
 // amoureux : téléphone (touche T)
 const canPhone = () => S && isNightPhase() && S.me.alive && S.me.lover && P(S.me.lover)?.alive;
 function seerOutside() {
-  if (!S || !isNightPhase() || !S.me.alive || !['voyante', 'sorciere'].includes(S.me.role)) return false;
+  if (!S || !isNightPhase() || !S.me.alive || !['voyante', 'sorciere', 'garde', 'assassin', 'pyromane'].includes(S.me.role)) return false;
   const h = myHouse(); return !!h && Math.hypot(me.x - h.x, me.y - h.y) > 62;
 }
 function roleText(p) {
@@ -466,7 +485,7 @@ function renderPanel() {
         <option value="0" ${st.wolves === 0 ? 'selected' : ''}>Auto (${autoW})</option>
         ${[1, 2, 3, 4, 5, 6].map(k => `<option value="${k}" ${st.wolves === k ? 'selected' : ''}>${k}</option>`).join('')}
       </select></div>
-      ${['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille'].map(rk => `<div class="row"><label>${R(rk).icon} ${R(rk).name}</label>
+      ${['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'].map(rk => `<div class="row"><label>${R(rk).icon} ${R(rk).name}</label>
         <input type="checkbox" data-role="${rk}" ${st.roles[rk] ? 'checked' : ''}></div>`).join('')}
       <p><b>Chronos (secondes)</b></p>
       ${[['night', 'Tour de chaque rôle (nuit)'], ['witch', 'Sorcière'], ['day', 'Débat'], ['vote', 'Vote'], ['hunter', 'Chasseur']].map(([k, l]) =>
@@ -491,6 +510,8 @@ function renderPanel() {
       if (S.seerTarget) { const t = P(S.seerTarget); h += `<h4>🔮 Vision</h4><p class="done">${esc(t.name)} est ${R(t.role)?.icon} ${esc(R(t.role)?.name || '?')}.</p><p>Vous rentrez dormir… Son nom et son rôle resteront affichés pour vous.</p>`; }
       else h += `<h4>🔮 Sortez lire une boîte aux lettres</h4><p>Sortez de chez vous, approchez-vous de la boîte aux lettres de la maison de votre choix et appuyez sur <b>E</b> : vous découvrirez le rôle de son habitant. Une seule boîte par nuit.</p>
         <p class="warn">⚠ Avant la fin de la nuit… et méfiez-vous, les loups rôdent et peuvent vous voir dehors !</p>`;
+    } else if (['garde', 'assassin', 'pyromane'].includes(role) && S.step === role) {
+      h += rolePanel(role);
     } else if (role === 'petitefille') {
       h += girlPanel();
     } else if (role === 'cupidon' && S.day === 1) {
@@ -548,6 +569,28 @@ function renderPanel() {
   lastPanelKey = key;
   $('#panelBody').innerHTML = h;
 }
+function rolePanel(role) {
+  if (role === 'garde') {
+    const g = S.guard || {};
+    if (g.done) return `<h4>🛡️ C'est fait</h4><p class="done">Vous veillez sur ${esc(P(g.target)?.id === myId ? 'vous-même' : P(g.target)?.name || '?')} cette nuit.</p>`;
+    return `<h4>🛡️ Garde, sortez !</h4><p>Allez devant la maison de la personne à protéger cette nuit et appuyez sur <b>E</b> (votre propre maison compte aussi). Personne ne pourra la tuer cette nuit — sauf la potion de mort de la Sorcière.</p>
+      ${g.last ? `<p class="warn">Interdit cette nuit : ${esc(P(g.last)?.name || '?')} (protégé(e) la nuit dernière).</p>` : ''}
+      <button data-act="role-skip" style="width:100%">Ne protéger personne</button>`;
+  }
+  if (role === 'assassin') {
+    const a = S.assassin || {};
+    if (a.done) return `<h4>🗡️ C'est fait</h4><p class="done">${a.target ? 'Votre victime ne verra pas le jour… sauf si le Garde veille sur elle.' : 'Vous restez caché cette nuit.'}</p>`;
+    return `<h4>🗡️ Assassin, à vous</h4><p>Allez devant la maison de votre victime et appuyez sur <b>E</b>. La Sorcière ne peut pas la sauver ; seul le Garde peut la protéger. Les loups ne peuvent pas vous tuer, mais le village peut vous éliminer au vote. Vous gagnez si vous restez le dernier survivant.</p>
+      <button data-act="role-skip" style="width:100%">Ne tuer personne cette nuit</button>`;
+  }
+  const y = S.pyro || {};
+  const oiled = (y.oiled || []).map(P).filter(p => p && p.alive);
+  if (y.done) return `<h4>🔥 C'est fait</h4><p class="done">${y.light ? 'Le briquet est allumé : les maisons huilées brûleront à l\'aube.' : 'Vous rentrez chez vous.'}</p>`;
+  return `<h4>🔥 Pyromane, à vous</h4><p>Huilez la maison d'un ou deux joueurs (devant la maison, touche <b>E</b>). Quand vous le voulez, allumez votre briquet : toutes les personnes huilées brûlent à l'aube. <b>Une seule fois par partie !</b></p>
+    <p>Huilées : ${oiled.length ? oiled.map(p => esc(p.name)).join(', ') : '<i>personne</i>'} · cette nuit : ${y.today || 0}/2</p>
+    ${y.lit ? '<p><i>Briquet déjà utilisé.</i></p>' : `<button data-act="pyro-light" class="primary" style="width:100%" ${oiled.length ? '' : 'disabled'}>🔥 Allumer le briquet (${oiled.length} victime${oiled.length > 1 ? 's' : ''})</button>`}
+    <button data-act="role-skip" style="width:100%;margin-top:6px">${y.today ? 'Rentrer chez moi' : 'Ne rien faire cette nuit'}</button>`;
+}
 function girlPanel() {
   if (S.spotted) return `<h4>👧 Repérée !</h4><p class="warn">Les loups vous ont vue. Vos rideaux restent fermés jusqu'au matin.</p>`;
   if (S.step !== 'loups') return `<h4>👧 Patience…</h4><p>C'est le tour de ${STEP_NAMES[S.step] || 'la Sorcière'}. Vous pourrez espionner pendant le tour des Loups-Garous.</p>`;
@@ -588,6 +631,8 @@ $('#panelBody').addEventListener('click', e => {
     case 'w-kill': witchSel.kill = witchSel.kill === id ? null : id; renderPanel(); break;
     case 'w-ok': socket.emit('witch', witchSel); break;
     case 'w-skip': socket.emit('witch-skip'); break;
+    case 'role-skip': socket.emit('role-skip'); break;
+    case 'pyro-light': socket.emit('pyro-light'); break;
     case 'phone': socket.emit('phone'); break;
     case 'bot-add': socket.emit('dev-bot', true); break;
     case 'bot-del': socket.emit('dev-bot', false); break;
@@ -652,9 +697,10 @@ function frame(t) {
   let msg = '';
   if (wolfActive()) { const hs = nearHouseToScratch(); msg = hs ? `🐾 E : griffer la maison de ${hs.name}` : ''; }
   else if (isNightPhase() && S.me.alive) {
-    if (witchRoaming()) { const wt = witchTarget(); msg = wt ? (wt.act === 'save' ? `💚 E : sauver ${wt.p.name} (potion de vie)` : `☠️ E : empoisonner ${wt.p.name} (potion de mort)`) : '🧪 Trouvez la maison griffée…'; }
+    if (roleOut()) { const rt = roleTarget(); msg = rt ? rt.label : `${STEP_NAMES[S.me.role]} : allez devant une maison…`; }
+    else if (witchRoaming()) { const wt = witchTarget(); msg = wt ? (wt.act === 'save' ? `💚 E : sauver ${wt.p.name} (potion de vie)` : `☠️ E : empoisonner ${wt.p.name} (potion de mort)`) : '🧪 Trouvez la maison griffée…'; }
     else if (seerRoaming()) { const mb = nearMailbox(); msg = mb ? `📬 E : ouvrir la boîte aux lettres de ${mb.name}` : '🔮 Allez jusqu\'à une boîte aux lettres'; }
-    else if (seerOutside()) msg = '🔮 Vous rentrez dormir…';
+    else if (seerOutside()) msg = '🌙 Vous rentrez dormir…';
     else if (canPhone() && !(isGirlNight() && S.peek)) msg = S.call ? `📞 En ligne avec ${P(S.me.lover).name}…` : `💤 Vous dormez… (📞 T : appeler ${P(S.me.lover).name})`;
     else msg = isGirlNight() && S.step === 'loups' ? (S.spotted ? '😱 Repérée ! Rideaux fermés.' : S.peek ? (nightInfo.danger ? '⚠ Un loup est tout près !' : '') : '👧 Q ou D : entrouvrir le rideau gauche ou droit')
       : needsAction() ? '🌙 C\'est votre tour : agissez ! →' : `💤 Vous dormez… (tour de ${STEP_NAMES[S.step] || 'la Sorcière'})`;
@@ -689,7 +735,7 @@ function frame(t) {
   const owners = {};
   for (const p of S.players) if (p.house) owners[p.house.i] = { ...p, roleText: p.id !== myId ? roleText(p) : '' };
   scene3d.frame(dt, {
-    phase: S.phase, night: isNightPhase(), seerRoam: seerOutside(), myVote: S.phase === 'vote' ? (S.votes || {})[myId] : null, alive: S.me.alive, wolf: wolfActive(), scratched: S.scratched || [], me, entities, owners,
+    phase: S.phase, night: isNightPhase(), seerRoam: seerOutside(), myVote: S.phase === 'vote' ? (S.votes || {})[myId] : null, alive: S.me.alive, wolf: wolfActive(), scratched: S.scratched || [], oil: S.oilHouses || [], shield: S.shieldHouse, me, entities, owners,
     peek: isGirlNight() && S.peek ? { angle: peekAngle, pitch: peekPitch, win: peekWin, half: CFG.peek.half, range: CFG.peek.range } : null,
     ajar: nightInfo.ajar && isNightPhase() ? nightInfo.ajar : null,
     showRing: S.phase !== 'lobby' && S.phase !== 'end' && (!isNightPhase() || wolfActive() || !S.me.alive),
@@ -698,7 +744,7 @@ function frame(t) {
 function needsAction() {
   if (!S.me.alive) return false;
   const r = S.me.role;
-  if (S.phase === 'night') return (r === 'loup' && S.step === 'loups' && !(S.wolfVotes || {})[myId]) || (r === 'voyante' && S.step === 'voyante' && !S.seerTarget) || (r === 'cupidon' && S.step === 'cupidon' && !S.cupid);
+  if (S.phase === 'night') return (r === 'loup' && S.step === 'loups' && !(S.wolfVotes || {})[myId]) || (r === 'voyante' && S.step === 'voyante' && !S.seerTarget) || (r === 'cupidon' && S.step === 'cupidon' && !S.cupid) || (roleOut() && true);
   if (S.phase === 'witch') return !!(S.witch && !S.witch.done);
   if (S.phase === 'vote') return !(S.votes || {})[myId];
   if (S.phase === 'hunter') return S.hunterId === myId;

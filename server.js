@@ -61,10 +61,17 @@ const ROLE_INFO = {
                 desc: "La première nuit, désignez deux amoureux. Si l'un meurt, l'autre meurt de chagrin. Si ce sont les deux derniers survivants, ils gagnent ensemble." },
   petitefille:{ name: 'Petite Fille', team: 'village', icon: '👧',
                 desc: "La nuit, entrouvrez le rideau d'une de vos deux fenêtres (Q = gauche, D = droite, E = refermer) : vous voyez à la première personne, par une fente étroite, et lisez ce que disent les loups proches. Bougez la souris pour regarder. Vous ne reconnaissez un loup que s'il passe tout près. Attention : les loups voient les rideaux bouger, et s'ils restent trop près, ils vous repèrent !" },
+  garde:      { name: 'Garde', team: 'village', icon: '🛡️',
+                desc: "Quand c'est votre tour la nuit, sortez et allez devant la maison du joueur à protéger (touche E, vous pouvez vous protéger vous-même). Cette nuit, personne ne pourra le tuer (ni les loups, ni l'Assassin, ni le feu du Pyromane) — seule la potion de mort passe. Jamais la même personne deux nuits d'affilée." },
+  assassin:   { name: 'Assassin', team: 'solo', icon: '🗡️',
+                desc: "Vous jouez seul. Chaque nuit, sortez et allez poignarder l'habitant d'une maison (touche E). La Sorcière ne peut pas sauver vos victimes, mais le Garde peut les protéger. Les loups-garous ne peuvent pas vous tuer ; le village, lui, peut vous éliminer au vote. Vous gagnez si vous êtes le dernier survivant." },
+  pyromane:   { name: 'Pyromane', team: 'solo', icon: '🔥',
+                desc: "Vous jouez seul. Chaque nuit, sortez et huilez la maison d'un ou deux joueurs (touche E). Quand vous le voulez, allumez votre briquet : toutes les personnes huilées encore en vie brûlent à l'aube. Vous ne pouvez allumer le briquet qu'une seule fois par partie. Vous gagnez si vous êtes le dernier survivant." },
   spectateur: { name: 'Spectateur', team: '-', icon: '👻',
                 desc: "Vous êtes arrivé en cours de partie : vous regardez en fantôme." },
 };
-const SPECIAL_ROLES = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille'];
+const SPECIAL_ROLES = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'];
+const SOLO_ROLES = ['assassin', 'pyromane'];
 const EMOTES = ['up', 'down', 'point', 'middle', 'maybe'];
 // mode développeur : code secret (variable d'environnement DEV_CODE).
 // En local (hors Render), un code par défaut est utilisé s'il n'est pas défini.
@@ -99,12 +106,13 @@ let lastActive = Date.now();
 // ----------------------------------------------------------------- état
 const game = {
   houses: layoutHouses(1),
+  lastGuarded: null, oiled: [], lit: false,
   phase: 'lobby', // lobby | night | witch | hunter | day | vote | end
   players: new Map(),
   hostId: null,
   settings: {
     wolves: 0, // 0 = automatique
-    roles: { voyante: true, sorciere: true, chasseur: true, cupidon: false, petitefille: true },
+    roles: { voyante: true, sorciere: true, chasseur: true, cupidon: false, petitefille: true, garde: false, assassin: false, pyromane: false },
     timers: { night: 30, witch: 30, day: 150, vote: 45, hunter: 30 }, // night = durée du tour de chaque rôle
   },
   day: 0,
@@ -189,10 +197,12 @@ const witchRoaming = p => game.phase === 'witch' && p.alive && p.role === 'sorci
 // amoureux : téléphone la nuit
 const onPhone = p => isNight() && p.alive && p.lover && game.night && game.night.call && get(p.lover)?.alive;
 // joueurs éveillés dehors la nuit (ils peuvent surprendre une conversation téléphonique)
-const awakeOutside = p => p.alive && ((isWolf(p) && step() === 'loups') || seerRoaming(p) || witchRoaming(p) || peeking(p));
+const awakeOutside = p => p.alive && ((isWolf(p) && step() === 'loups') || seerRoaming(p) || witchRoaming(p) || roleRoaming(p) || peeking(p));
+// Garde, Assassin, Pyromane : sortent pendant leur tour tant qu'ils n'ont pas agi
+const roleRoaming = p => p.alive && ['garde', 'assassin', 'pyromane'].includes(p.role) && step() === p.role && !game.night.done[p.role];
 function canMove(p) {
   if (game.phase === 'lobby' || game.phase === 'end' || !p.alive) return true;
-  if (isNight()) return (isWolf(p) && step() === 'loups') || seerRoaming(p) || witchRoaming(p);
+  if (isNight()) return (isWolf(p) && step() === 'loups') || seerRoaming(p) || witchRoaming(p) || roleRoaming(p);
   if (game.phase === 'vote') return false; // on ne quitte pas le cercle du conseil
   return true;
 }
@@ -248,6 +258,9 @@ function viewFor(p) {
     if (p.lover) v.call = !!n.call;
     if (isGirl(p)) { v.peek = !!(p.peek && p.peek.open); v.peekWin = p.peek ? p.peek.win : 0; v.spotted = !!n.spotted; }
     if (p.role === 'cupidon' && game.day === 1) v.cupid = n.cupid;
+    if (p.role === 'garde') v.guard = { target: n.guardTarget, last: game.lastGuarded, done: !!n.done.garde };
+    if (p.role === 'assassin') v.assassin = { target: n.assassinTarget, done: !!n.done.assassin };
+    if (p.role === 'pyromane') v.pyro = { oiled: game.oiled, today: n.oilToday, lit: game.lit, light: !!n.burn, done: !!n.done.pyromane };
     if (p.role === 'sorciere' && game.phase === 'witch') {
       v.witch = { potions: game.potions, done: n.witchDone };
       // elle voit les griffures sur la maison de la victime (à elle de la trouver)
@@ -256,6 +269,10 @@ function viewFor(p) {
     }
   }
   if (isNight() && n) v.step = n.step;
+  if (game.phase !== 'lobby') v.canMove = canMove(p);
+  // repères visibles par certains rôles : huile (Pyromane), bouclier (Garde)
+  if (p.alive && p.role === 'pyromane') v.oilHouses = game.oiled.map(id => get(id)).filter(q => q && q.alive && q.house).map(q => q.house.i);
+  if (p.alive && p.role === 'garde' && n && isNight() && n.guardTarget) v.shieldHouse = get(n.guardTarget)?.house?.i;
   if (isNight() && n && !p.alive) { v.wolfVotes = n.wolfVotes; v.wolfVictim = n.victim; } // les fantômes suivent tout
   if (game.phase === 'vote') v.votes = game.votes;
   if (game.phase === 'day') v.ready = [...game.readyVote];
@@ -309,7 +326,7 @@ function startGame(force = null) {
     p.house = game.houses[i];
     p.role = roles[i]; p.alive = true; p.spectator = false; p.lover = null; p.seen = {};
   });
-  Object.assign(game, { day: 0, potions: { life: true, death: true }, lovers: null,
+  Object.assign(game, { day: 0, lastGuarded: null, oiled: [], lit: false, potions: { life: true, death: true }, lovers: null,
     votes: {}, hunterQueue: [], hunter: null, winner: null });
   game.readyVote.clear();
   for (const p of players) {
@@ -332,12 +349,14 @@ function countRoles(roles) {
 
 // La nuit se joue en tours : chaque rôle a son propre chrono (30 s par défaut),
 // et son tour se termine dès que l'action est faite.
-const NIGHT_STEPS = ['cupidon', 'voyante', 'loups'];
-const STEP_LABEL = { cupidon: '💘 Cupidon se réveille', voyante: '🔮 La Voyante se réveille', loups: '🐺 Les Loups-Garous se réveillent' };
+const NIGHT_STEPS = ['cupidon', 'voyante', 'garde', 'assassin', 'pyromane', 'loups'];
+const STEP_LABEL = { cupidon: '💘 Cupidon se réveille', voyante: '🔮 La Voyante se réveille', garde: '🛡️ Le Garde se réveille',
+  assassin: '🗡️ L\'Assassin se réveille', pyromane: '🔥 Le Pyromane se réveille', loups: '🐺 Les Loups-Garous se réveillent' };
 function startNight() {
   game.day++;
   game.phase = 'night';
-  game.night = { step: null, wolfVotes: {}, seer: null, seerDone: false, cupid: null, victim: null,
+  game.night = { step: null, done: {}, guardTarget: null, assassinTarget: null, oilToday: 0, burn: false,
+    wolfVotes: {}, seer: null, seerDone: false, cupid: null, victim: null,
     witchSave: false, witchKill: null, witchDone: false, detect: 0, spotted: false, anon: new Map() };
   for (const p of all()) p.peek = { open: false, angle: Math.PI / 2, win: 0 };
   for (const p of alive()) teleport(p, p.house.x, p.house.y); // chacun rentre chez soi
@@ -348,6 +367,9 @@ function stepActive(st) {
   const a = alive();
   if (st === 'cupidon') return game.day === 1 && a.some(p => p.role === 'cupidon');
   if (st === 'voyante') return a.some(p => p.role === 'voyante');
+  if (st === 'garde') return a.some(p => p.role === 'garde');
+  if (st === 'assassin') return a.some(p => p.role === 'assassin');
+  if (st === 'pyromane') return !game.lit && a.some(p => p.role === 'pyromane');
   if (st === 'loups') return a.some(isWolf);
   return false;
 }
@@ -366,7 +388,7 @@ function endStep() {
   if (!n || game.phase !== 'night') return;
   // fin du tour : chacun retourne dormir chez soi
   for (const p of alive()) {
-    if ((n.step === 'voyante' && p.role === 'voyante') || (n.step === 'loups' && isWolf(p))) teleport(p, p.house.x, p.house.y);
+    if ((n.step === 'voyante' && p.role === 'voyante') || (n.step === 'loups' && isWolf(p)) || p.role === n.step) teleport(p, p.house.x, p.house.y);
     if (n.step === 'loups' && p.peek) p.peek.open = false;
   }
   nextNightStep();
@@ -406,6 +428,7 @@ function kill(id, cause, deaths) {
   if (p.lover) kill(p.lover, 'amour', deaths);
 }
 const CAUSES = { loups: 'dévoré par les loups', poison: 'empoisonné', vote: 'éliminé par le village',
+  assassin: 'poignardé par l\'Assassin', feu: 'brûlé par le Pyromane',
   chasseur: 'abattu par le chasseur', amour: 'mort de chagrin' };
 function deathText(deaths) {
   return deaths.map(d => `💀 ${d.name} (${roleName(d.role)}) — ${CAUSES[d.cause]}`).join('\n');
@@ -413,8 +436,15 @@ function deathText(deaths) {
 
 function resolveNight() {
   const n = game.night, deaths = [];
-  if (n.victim && !n.witchSave) kill(n.victim, 'loups', deaths);
+  const safe = id => id && id === n.guardTarget; // protégé par le Garde cette nuit
+  // les loups ne peuvent pas tuer l'Assassin
+  if (n.victim && !n.witchSave && !safe(n.victim) && get(n.victim)?.role !== 'assassin') kill(n.victim, 'loups', deaths);
+  // la Sorcière ne peut pas sauver la victime de l'Assassin, mais le Garde la protège
+  if (n.assassinTarget && !safe(n.assassinTarget)) kill(n.assassinTarget, 'assassin', deaths);
   if (n.witchKill) kill(n.witchKill, 'poison', deaths);
+  // briquet du Pyromane : toutes les personnes huilées brûlent
+  if (n.burn) { for (const id of game.oiled) if (!safe(id)) kill(id, 'feu', deaths); game.oiled = []; }
+  game.lastGuarded = n.guardTarget;
   // au réveil, tout le monde sort de chez soi
   for (const p of all()) p.peek = { open: false, angle: 0 };
   for (const p of alive()) { const d = doorstep(p.house); teleport(p, d.x, d.y); }
@@ -481,8 +511,10 @@ function resolveVote() {
 function checkWin() {
   const a = alive(), w = a.filter(isWolf).length;
   let winner = null;
+  const solo = a.filter(p => SOLO_ROLES.includes(p.role));
   if (a.length === 0) winner = 'personne';
-  else if (w === 0) winner = 'village';
+  else if (a.length === 1 && solo.length === 1) winner = solo[0].role; // l'Assassin ou le Pyromane, seul survivant
+  else if (w === 0 && solo.length === 0) winner = 'village';
   else if (w === a.length) winner = 'loups';
   else if (a.length === 2 && a[0].lover === a[1].id) winner = 'amoureux';
   if (!winner) return false;
@@ -494,7 +526,8 @@ function endGame(winner) {
   game.phase = 'end';
   game.winner = winner;
   const T = { village: '🏡 Le village a gagné !', loups: '🐺 Les loups-garous ont gagné !',
-    amoureux: '💘 Les amoureux ont gagné !', personne: '☠️ Tout le monde est mort…' };
+    amoureux: '💘 Les amoureux ont gagné !', personne: '☠️ Tout le monde est mort…',
+    assassin: '🗡️ L\'Assassin a gagné seul !', pyromane: '🔥 Le Pyromane a gagné seul !' };
   const recap = all().filter(p => p.role && !p.spectator).map(p => `${p.alive ? '✅' : '💀'} ${p.name} : ${roleName(p.role)}`).join('\n');
   announce(T[winner], recap);
   sys(T[winner], 'phase');
@@ -503,7 +536,8 @@ function endGame(winner) {
   for (const p of all()) {
     if (!p.role || p.spectator || p.bot || game.dev) continue;
     const won = winner === 'village' ? ROLE_INFO[p.role].team === 'village'
-      : winner === 'loups' ? isWolf(p) : winner === 'amoureux' ? !!(game.lovers && game.lovers.includes(p.id)) : false;
+      : winner === 'loups' ? isWolf(p) : winner === 'amoureux' ? !!(game.lovers && game.lovers.includes(p.id))
+      : SOLO_ROLES.includes(winner) ? p.role === winner : false;
     accounts.reward(p.id, { won, survived: p.alive }).then(r => {
       if (!r) return;
       p.level = r.user.level;
@@ -696,6 +730,43 @@ function attach(socket, joinData) {
       n.witchKill = p.id; game.potions.death = false;
       return witchFinish(`☠️ Vous glissez la potion de mort chez ${p.name}.`);
     }
+  }));
+  // Garde, Assassin, Pyromane : action devant une maison (touche E)
+  const roleFinish = text => {
+    const st = step();
+    game.night.done[me.role] = true;
+    sys(text + ' Vous rentrez chez vous…', 'seer', me.id);
+    broadcastState();
+    setTimeout(() => { if (step() === st) { if (me.alive) teleport(me, me.house.x, me.house.y); stepDone(0.1); } }, 2500);
+  };
+  socket.on('house-act', guard(i => {
+    if (!roleRoaming(me)) return;
+    const n = game.night, h = game.houses[i];
+    const p = h && alive().find(q => q.house === h);
+    if (!p) return;
+    if (dist(me, h) > 120) return sys('Approchez-vous de la maison.', 'warn', me.id);
+    if (me.role === 'garde') {
+      if (p.id === game.lastGuarded) return sys(`Vous avez déjà protégé ${p.name} la nuit dernière : choisissez quelqu'un d'autre.`, 'warn', me.id);
+      n.guardTarget = p.id;
+      return roleFinish(`🛡️ Vous veillez sur ${p.id === me.id ? 'vous-même' : p.name} cette nuit.`);
+    }
+    if (me.role === 'assassin' && p.id !== me.id) {
+      n.assassinTarget = p.id;
+      return roleFinish(`🗡️ Vous vous glissez chez ${p.name}…`);
+    }
+    if (me.role === 'pyromane' && p.id !== me.id && !game.oiled.includes(p.id) && n.oilToday < 2) {
+      game.oiled.push(p.id); n.oilToday++;
+      sys(`🛢️ Vous huilez la maison de ${p.name} (${n.oilToday}/2 cette nuit).`, 'seer', me.id);
+      if (n.oilToday >= 2) return roleFinish('Vous avez huilé deux maisons.');
+      broadcastState();
+    }
+  }));
+  socket.on('role-skip', guard(() => { if (roleRoaming(me)) roleFinish('Vous ne faites rien de plus cette nuit.'); }));
+  socket.on('pyro-light', guard(() => {
+    if (!roleRoaming(me) || me.role !== 'pyromane' || game.lit) return;
+    if (!game.oiled.some(id => get(id)?.alive)) return sys('Personne n\'est huilé pour l\'instant.', 'warn', me.id);
+    game.lit = true; game.night.burn = true;
+    roleFinish('🔥 Vous allumez votre briquet… les maisons huilées brûleront à l\'aube.');
   }));
   socket.on('witch-skip', guard(() => {
     if (!witchRoaming(me)) return;
@@ -898,6 +969,25 @@ function botTick() {
       const opts = others.filter(q => !(isWolf(p) && isWolf(q)));
       if (opts.length) { b.sock.trigger('vote', pick(opts).id); if (Math.random() < .6) b.sock.trigger('emote', pick(['point', 'down', 'middle'])); }
     });
+    if (game.phase === 'night' && game.night && roleRoaming(p)) {
+      // Garde / Assassin / Pyromane bots
+      const n = game.night, gk = `${key}:${n.oilToday}`;
+      if (b.goalKey !== gk) {
+        b.goalKey = gk; b.goal = null;
+        let t = null;
+        if (p.role === 'garde') t = pick(alive().filter(q => q.id !== game.lastGuarded));
+        if (p.role === 'assassin') t = pick(others);
+        if (p.role === 'pyromane') {
+          const oiledAlive = game.oiled.filter(id => get(id)?.alive).length;
+          if (!game.lit && oiledAlive >= 2 && Math.random() < .45) { b.sock.trigger('pyro-light'); continue; }
+          if (n.oilToday === 1 && Math.random() < .4) { b.sock.trigger('role-skip'); continue; }
+          t = pick(others.filter(q => !game.oiled.includes(q.id)));
+          if (!t) { b.sock.trigger('role-skip'); continue; }
+        }
+        if (t) b.goal = { i: t.house.i, x: t.house.x + Math.cos(t.house.face) * 90, y: t.house.y + Math.sin(t.house.face) * 90 };
+      }
+      if (b.goal && moveTo(b.goal.x, b.goal.y)) b.sock.trigger('house-act', b.goal.i);
+    }
     if (game.phase === 'night' && game.night) {
       const st = step(), n = game.night;
       if (st === 'cupidon' && p.role === 'cupidon') once('cupid', 1500, 4000, () => { const a = shuffle(alive().slice()); if (a.length > 1) b.sock.trigger('cupid', [a[0].id, a[1].id]); });

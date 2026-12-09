@@ -1,0 +1,20 @@
+# Blueprint Render : crée le serveur du jeu en quelques clics
+# (Render → New → Blueprint → choisir ce dépôt)
+services:
+  - type: web
+    name: loups-de-brumeval
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # base de données des comptes (ex. Neon) : demandée à la création
+      - key: DATABASE_URL
+        sync: false
+      # code secret du mode développeur : demandé à la création
+      - key: DEV_CODE
+        sync: false

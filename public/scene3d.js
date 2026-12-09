@@ -396,6 +396,11 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
     add(new THREE.CylinderGeometry(.08, .1, .7, 6), woodMat, 1.3, .77, -.6);
     const rug = new THREE.Mesh(new THREE.CircleGeometry(.9, 20), new THREE.MeshStandardMaterial({ color: '#8b2f2f' }));
     rug.rotation.x = -Math.PI / 2; rug.position.set(.3, .46, .5); body.add(rug);
+    // flaque d'huile (Pyromane) et bouclier (Garde) devant la maison
+    const oil = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20), new THREE.MeshStandardMaterial({ color: '#1a1408', roughness: .1, metalness: .3, transparent: true, opacity: .85 }));
+    oil.rotation.x = -Math.PI / 2; oil.position.set(-1.2, .43, d / 2 + .9); oil.visible = false; g.add(oil);
+    const shield = textSprite(['🛡️'], { font: '64px system-ui', scale: .012, depthTest: false });
+    shield.position.set(0, .4 + wh + 2.6, 0); shield.visible = false; g.add(shield);
     // griffures des loups sur la façade (visibles par la meute)
     const claws = new THREE.Group(); claws.visible = false; g.add(claws);
     const clawMat = new THREE.MeshBasicMaterial({ color: '#2a0505' });
@@ -419,7 +424,7 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
     colliders.push({ x: h.x, y: h.y, r: 62, house: i, dyn: true });
     const sf = Math.sin(h.face), cf = Math.cos(h.face);
     colliders.push({ x: h.x + (MB.x * sf + MB.z * cf) / SC, y: h.y + (-MB.x * cf + MB.z * sf) / SC, r: 12, dyn: true });
-    return { g, claws, roof, hinge, windows, curtainMat, doorMat, sheet, label, labelKey: '', plateCv, plateTex, flag, owner: null, doorAngle: 0, doorTarget: 0, h, d, t };
+    return { g, claws, oil, shield, roof, hinge, windows, curtainMat, doorMat, sheet, label, labelKey: '', plateCv, plateTex, flag, owner: null, doorAngle: 0, doorTarget: 0, h, d, t };
   }
 
   // --------------------------------------------------------- personnages
@@ -653,6 +658,8 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
       }
       h.curtainMat.emissiveIntensity = 0; // aucune lumière derrière les rideaux la nuit
       h.claws.visible = !!(V.night && V.scratched && V.scratched.includes(h.h.i));
+      h.oil.visible = !!(V.oil && V.oil.includes(h.h.i));
+      h.shield.visible = !!(V.night && V.shield === h.h.i);
       h.roof.visible = h !== inside || !!V.peek;
       h.hinge.rotation.y = 0;
       // rideaux : ma fenêtre quand j'espionne, ou celle qu'un loup voit s'entrouvrir
