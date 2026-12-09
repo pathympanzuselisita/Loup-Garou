@@ -29,6 +29,15 @@ déclarent dans `accounts.js` (liste `SKINS`).
   d'environnement `DATABASE_URL` (par exemple une base gratuite Neon, https://neon.tech).
   Sans elle, sur Render, les comptes sont effacés à chaque redémarrage.
 
+## Sur téléphone
+
+Le jeu se joue sur téléphone et tablette **en mode paysage** (en portrait, un message demande de
+tourner l'écran ; sur Android, le jeu passe en plein écran au premier appui). Commandes :
+**joystick** en bas à gauche pour se déplacer, **glisser** sur l'écran pour tourner la caméra,
+**pincer** pour zoomer, **bouton d'action** en bas à droite (griffer, ouvrir une boîte aux lettres,
+protéger, huiler, rideau de la Petite Fille…), 📋 pour le panneau, 💬 pour écrire, 😀 pour les emotes,
+📞 pour le téléphone des amoureux. Mode développeur : 5 appuis rapides sur le logo de l'accueil.
+
 ## Emotes
 
 Chaque personnage a deux **mains volantes**. Touches **1 à 5** (ou la barre en bas de l'écran) :

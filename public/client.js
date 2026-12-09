@@ -18,6 +18,10 @@ let visible = new Set();
 const bubbles = new Map(); // id -> {text, until}
 const keys = new Set();
 let joined = false;
+// écran tactile (téléphone / tablette) : commandes au doigt
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+const roomBtnText = () => isTouch ? `🔑 ${roomCode}` : `🔑 Salon ${roomCode} · 📋 Copier le lien`;
 
 // ------------------------------------------------------------ connexion
 // ---- salons : code dans l'URL (?salon=ABCD) pour inviter ses amis
@@ -161,21 +165,22 @@ function inviteLink() { return `${location.origin}${location.pathname}?salon=${r
 $('#roomBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(inviteLink()); $('#roomBtn').textContent = '✅ Lien copié !'; }
   catch (e) { prompt('Lien d\'invitation :', inviteLink()); }
-  setTimeout(() => { $('#roomBtn').textContent = `🔑 Salon ${roomCode} · 📋 Copier le lien`; }, 2000);
+  setTimeout(() => { $('#roomBtn').textContent = roomBtnText(); }, 2000);
 };
 $('#leaveBtn').onclick = () => { if (confirm('Quitter ce salon ?')) location.href = location.pathname; };
 // indicateur de connexion
 socket.on('disconnect', () => { if (joined) { $('#netLbl').hidden = false; } });
 socket.on('welcome', cfg => {
+  document.body.classList.add('ingame');
   $('#netLbl').hidden = true;
   CFG = cfg;
   roomCode = cfg.room;
   history.replaceState(null, '', `?salon=${roomCode}`);
-  $('#roomBtn').textContent = `🔑 Salon ${roomCode} · 📋 Copier le lien`;
+  $('#roomBtn').textContent = roomBtnText();
   document.title = `Salon ${roomCode} — Le Loup de Brumeval`;
   $('#login').hidden = true;
   $('#game').hidden = false;
-  if (!scene3d) scene3d = createScene(cv, cfg, { onPick: id => {
+  if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, onPick: id => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
     if (S && S.phase === 'vote' && S.me.alive && id !== myId && P(id)?.alive) socket.emit('vote', id);
   } });
@@ -204,6 +209,12 @@ socket.on('state', st => {
   if (scene3d && st.houses) scene3d.setHouses(st.houses); // une maison par joueur
   if (prevPhase !== st.phase) { cupidSel = []; witchSel = { save: false, kill: null }; }
   renderAll();
+  // téléphone : le panneau s'ouvre tout seul quand il faut agir (salle d'attente, vote, action de nuit…)
+  const stepKey = `${st.phase}:${st.step || ''}:${st.day}`;
+  if (isTouch && stepKey !== lastStepKey) {
+    lastStepKey = stepKey;
+    $('#panel').classList.toggle('open', st.phase === 'lobby' || st.phase === 'vote' || st.phase === 'end' || needsAction() || (st.phase === 'night' && st.step === st.me.role));
+  }
 });
 socket.on('chat', m => {
   // conversation téléphonique : bien visible ; surprise depuis la rue si on n'est pas dans l'appel
@@ -259,6 +270,7 @@ chatIn.addEventListener('keydown', e => {
     if (t) socket.emit('chat', t);
     chatIn.value = '';
     chatIn.blur();
+    $('#chat').classList.remove('typing');
   } else if (e.key === 'Escape') chatIn.blur();
   e.stopPropagation();
 });
@@ -326,12 +338,7 @@ window.addEventListener('keydown', e => {
     if (k === 'd' || k === 'arrowright') return openCurtain(1);
     if (k === 'e' || k === 's' || k === 'arrowdown') return closeCurtain();
   }
-  if (e.key.toLowerCase() === 'e' && !e.repeat) {
-    const mb = nearMailbox(); if (mb) socket.emit('seer-mailbox', mb.house.i);
-    const hs = nearHouseToScratch(); if (hs) socket.emit('scratch', hs.house.i);
-    const wt = witchTarget(); if (wt) socket.emit('witch-house', wt.p.house.i);
-    const rt = roleTarget(); if (rt && rt.label.includes('E :')) socket.emit('house-act', rt.p.house.i);
-  }
+  if (e.key.toLowerCase() === 'e' && !e.repeat) { const a = eAction(); if (a && !a.girl) a.run(); }
   if (e.key.toLowerCase() === 't' && !e.repeat && canPhone()) socket.emit('phone');
   keys.add(e.key.toLowerCase());
   if (e.key.startsWith('Arrow')) e.preventDefault();
@@ -363,7 +370,7 @@ function sendPeek(force) {
   socket.emit('peek', { open: !!S.peek, angle: peekAngle, win: peekWin });
 }
 // à la première personne : la souris tourne la tête (dans les limites de la fenêtre)
-window.addEventListener('mousemove', e => {
+window.addEventListener('pointermove', e => {
   if (!isGirlNight() || !S.peek) return;
   const h = myHouse(); if (!h) return;
   const fx = Math.max(-1, Math.min(1, (e.clientX / innerWidth - .5) * 2));
@@ -613,6 +620,8 @@ function renderPanel() {
   // ne pas détruire un champ en cours d'édition
   if (document.activeElement && $('#panelBody').contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && ph === 'lobby') return;
   lastPanelKey = key;
+  // sur téléphone, la touche E devient le bouton d'action
+  if (isTouch) h = h.replace(/<b>E<\/b>/g, '<b>le bouton d\'action</b>').replace(/\(touche E\)/g, '(bouton d\'action)').replace(/ \((T|E|Q|D)\)/g, '');
   $('#panelBody').innerHTML = h;
 }
 function rolePanel(role) {
@@ -721,8 +730,9 @@ function frame(t) {
     if (keys.has('s') || keys.has('arrowdown')) dy++;
     if (keys.has('q') || keys.has('a') || keys.has('arrowleft')) dx--;
     if (keys.has('d') || keys.has('arrowright')) dx++;
-    if (dx || dy) {
-      const l = Math.hypot(dx, dy), sp = (S.me.alive ? 230 : 320) * dt, yaw = scene3d.yaw;
+    if (joy.active) { dx += joy.x; dy += joy.y; } // joystick tactile (analogique)
+    if (Math.hypot(dx, dy) > 0.15) {
+      const l = Math.hypot(dx, dy), sp = (S.me.alive ? 230 : 320) * dt * Math.min(1, l), yaw = scene3d.yaw;
       const mx = (Math.cos(yaw) * dx - Math.sin(yaw) * -dy) / l, my = (-Math.sin(yaw) * dx - Math.cos(yaw) * -dy) / l;
       let to = { x: Math.max(20, Math.min(CFG.world.w - 20, me.x + mx * sp)), y: Math.max(20, Math.min(CFG.world.h - 20, me.y + my * sp)) };
       if (S.me.alive) to = scene3d.collide(me, to); // les fantômes traversent les murs
@@ -806,3 +816,72 @@ socket.on('hear', m => {
   const bar = document.getElementById('detectBar');
   if (bar) bar.style.width = Math.round((m.detect || 0) * 100) + '%';
 });
+
+// ============================================ action contextuelle (touche E ou bouton tactile)
+function eAction() {
+  if (!S) return null;
+  const mb = nearMailbox(); if (mb) return { label: '📬 Ouvrir', run: () => socket.emit('seer-mailbox', mb.house.i) };
+  const hs = nearHouseToScratch(); if (hs) return { label: '🐾 Griffer', run: () => socket.emit('scratch', hs.house.i) };
+  const wt = witchTarget(); if (wt) return { label: wt.act === 'save' ? '💚 Sauver' : '☠️ Empoisonner', run: () => socket.emit('witch-house', wt.p.house.i) };
+  const rt = roleTarget();
+  if (rt && rt.label.includes('E :')) return { label: { garde: '🛡️ Protéger', assassin: '🗡️ Poignarder', pyromane: '🛢️ Huiler' }[S.me.role], run: () => socket.emit('house-act', rt.p.house.i) };
+  // Petite Fille : sur téléphone, un bouton pour entrouvrir / refermer le rideau
+  if (isGirlNight() && S.step === 'loups' && !S.spotted) return { girl: true, label: S.peek ? '🪟 Refermer' : '🪟 Rideau', run: () => (S.peek ? closeCurtain() : openCurtain(1)) };
+  return null;
+}
+
+// ============================================ commandes tactiles
+const joy = { x: 0, y: 0, active: false, id: null };
+let lastStepKey = '';
+if (isTouch) {
+  const joyEl = $('#joy'), knob = $('#joyKnob');
+  const joyMove = e => {
+    const r = joyEl.getBoundingClientRect(), R0 = r.width / 2;
+    let dx = e.clientX - (r.left + R0), dy = e.clientY - (r.top + R0);
+    const l = Math.hypot(dx, dy); if (l > R0) { dx *= R0 / l; dy *= R0 / l; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joy.x = dx / R0; joy.y = dy / R0;
+  };
+  joyEl.addEventListener('pointerdown', e => { joy.active = true; joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
+  joyEl.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) joyMove(e); });
+  const joyEnd = e => { if (e.pointerId !== joy.id) return; joy.active = false; joy.x = joy.y = 0; knob.style.transform = ''; };
+  joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+  $('#actBtn').addEventListener('click', () => { const a = eAction(); if (a) a.run(); });
+  $('#phoneBtn').addEventListener('click', () => { if (canPhone()) socket.emit('phone'); });
+  $('#emoteToggle').addEventListener('click', () => $('#emoteBar').classList.toggle('open'));
+  document.querySelectorAll('#emoteBar [data-emote]').forEach(b => b.addEventListener('click', () => $('#emoteBar').classList.remove('open')));
+  $('#panelBtn').addEventListener('click', () => $('#panel').classList.toggle('open'));
+  $('#chatBtn').addEventListener('click', () => {
+    const c = $('#chat'); c.classList.toggle('typing');
+    if (c.classList.contains('typing')) setTimeout(() => chatIn.focus(), 50); else chatIn.blur();
+  });
+  chatIn.placeholder = 'Message (joueurs proches)…';
+  chatIn.addEventListener('blur', () => setTimeout(() => { if (!chatIn.value) $('#chat').classList.remove('typing'); }, 150));
+  // boutons qui suivent la situation
+  setInterval(() => {
+    if (!S) return;
+    const a = eAction(), b = $('#actBtn');
+    b.hidden = !a; if (a && b.textContent !== a.label) b.textContent = a.label;
+    document.body.classList.toggle('has-action', !!a && !a.girl);
+    const pb = $('#phoneBtn'); pb.hidden = !canPhone(); pb.textContent = S.call ? '📵' : '📞';
+    $('#panelBtn').classList.toggle('alert', !$('#panel').classList.contains('open') && needsAction());
+    $('#joy').style.visibility = canMoveClient() ? 'visible' : 'hidden';
+  }, 200);
+}
+// mode développeur sans clavier : 5 appuis rapides sur le logo
+{
+  let taps = [];
+  const logo = document.querySelector('#login h1.logo');
+  if (logo) logo.addEventListener('click', () => { const t = Date.now(); taps = taps.filter(x => t - x < 3000); taps.push(t); if (taps.length >= 5) { taps = []; openDev(); } });
+}
+
+// téléphone : au premier appui dans le jeu, plein écran + paysage verrouillé (Android ; sur iPhone, le message « tournez » suffit)
+if (isTouch) {
+  const goLandscape = () => {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) {
+      el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
+    }
+  };
+  document.getElementById('game').addEventListener('pointerdown', goLandscape, { once: true });
+}

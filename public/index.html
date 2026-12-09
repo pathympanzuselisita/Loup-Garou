@@ -2,7 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c0b0f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Le Loup de Brumeval</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
@@ -61,6 +64,8 @@
     <span id="timerLbl"></span>
     <span id="netLbl" hidden>🔌 Reconnexion…</span>
     <span class="grow"></span>
+    <button id="panelBtn" title="Panneau du jeu">📋</button>
+    <button id="chatBtn" title="Écrire un message">💬</button>
     <button id="roomBtn" title="Copier le lien d'invitation">🔑 Salon</button>
     <button id="inviteBtn" title="Inviter un ami PGU">👥</button>
     <button id="leaveBtn" title="Quitter le salon">🚪</button>
@@ -86,10 +91,19 @@
     <button data-emote="middle" title="Doigt d'honneur (4)">🖕<kbd>4</kbd></button>
     <button data-emote="maybe" title="Bof / peut-être (5)">🤚<kbd>5</kbd></button>
   </div>
+  <!-- commandes tactiles (téléphone / tablette) -->
+  <div id="touchUI">
+    <div id="joy"><div id="joyKnob"></div></div>
+    <button id="actBtn" hidden></button>
+    <button id="phoneBtn" hidden>📞</button>
+    <button id="emoteToggle">😀</button>
+  </div>
   <div id="modal" hidden>
     <div class="box"><h2 id="modalTitle"></h2><div id="modalText"></div><button id="modalOk">OK</button></div>
   </div>
 </div>
+<!-- téléphone en portrait : le jeu se joue uniquement en paysage -->
+<div id="rotateMsg"><div class="rot-icon">📱</div><p><b>Tournez votre téléphone</b><br>Le Loup de Brumeval se joue en mode paysage.</p></div>
 <!-- mode développeur : Ctrl + Maj + D -->
 <div id="devModal" hidden>
   <div class="box">

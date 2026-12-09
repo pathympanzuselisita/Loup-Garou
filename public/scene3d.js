@@ -93,9 +93,9 @@ function disposeObj(o) {
 }
 
 // ================================================================ scène
-export function createScene(canvas, cfg, { onPick = null } = {}) {
+export function createScene(canvas, cfg, { onPick = null, mobile = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(mobile ? 1.5 : 2, window.devicePixelRatio || 1)); // téléphone : rendu plus léger
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -114,7 +114,7 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff3dd', 2.4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 150 });
   sun.shadow.bias = -0.0005;
   scene.add(sun, sun.target);
@@ -551,20 +551,35 @@ export function createScene(canvas, cfg, { onPick = null } = {}) {
 
   // ------------------------------------------------------------- caméra
   const cam = { yaw: 0.6, pitch: 0.75, dist: 15, target: new THREE.Vector3(), curPitch: .75, curDist: 15 };
-  let drag = null;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch }; canvas.setPointerCapture(e.pointerId); });
-  canvas.addEventListener('pointermove', e => {
-    if (!drag) return;
-    cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.008;
-    cam.pitch = Math.max(0.3, Math.min(1.35, drag.pitch + (e.clientY - drag.y) * 0.005));
+  // un doigt / la souris : tourner la caméra (ou toucher un joueur) ; deux doigts : pincer pour zoomer
+  let drag = null, pinch = null;
+  const pointers = new Map();
+  const pinchDist = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  canvas.addEventListener('pointerdown', e => {
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    canvas.setPointerCapture(e.pointerId);
+    if (pointers.size === 2) { pinch = { d: pinchDist(), dist: cam.dist }; drag = null; }
+    else if (pointers.size === 1) drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch };
   });
-  canvas.addEventListener('pointerup', e => {
-    if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6 && onPick) {
+  canvas.addEventListener('pointermove', e => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size >= 2) { cam.dist = Math.max(6, Math.min(80, pinch.dist * pinch.d / pinchDist())); return; }
+    if (!drag) return;
+    const k = mobile ? 1.4 : 1;
+    cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.008 * k;
+    cam.pitch = Math.max(0.3, Math.min(1.35, drag.pitch + (e.clientY - drag.y) * 0.005 * k));
+  });
+  const pointerEnd = e => {
+    pointers.delete(e.pointerId);
+    if (drag && !pinch && e.type === 'pointerup' && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8 && onPick) {
       const id = pick(e.clientX, e.clientY);
       if (id) onPick(id);
     }
+    if (pointers.size < 2) pinch = null;
     drag = null;
-  });
+  };
+  canvas.addEventListener('pointerup', pointerEnd);
+  canvas.addEventListener('pointercancel', pointerEnd);
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', e => { cam.dist = Math.max(6, Math.min(80, cam.dist * (e.deltaY > 0 ? 1.1 : 0.9))); e.preventDefault(); }, { passive: false });
 
