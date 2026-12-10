@@ -176,7 +176,7 @@ function canHear(listener, speaker) {
     if (onPhone(speaker) && (listener.id === speaker.lover || (near && awakeOutside(listener)))) return true;
     return isWolf(speaker) && step() === 'loups' && near && (isWolf(listener) || peeking(listener)); // la nuit, seuls les loups parlent (et la Petite Fille écoute)
   }
-  if (game.phase === 'vote') return true; // au conseil, tout le cercle s'entend
+  if (game.phase === 'vote' || game.phase === 'mayor') return true; // au conseil, tout le cercle s'entend
   return near;
 }
 // Peut-on voir « target » sur la carte ?
@@ -205,7 +205,7 @@ const roleRoaming = p => p.alive && ['garde', 'assassin', 'pyromane'].includes(p
 function canMove(p) {
   if (game.phase === 'lobby' || game.phase === 'end' || !p.alive) return true;
   if (isNight()) return (isWolf(p) && step() === 'loups') || seerRoaming(p) || witchRoaming(p) || roleRoaming(p);
-  if (game.phase === 'vote') return false; // on ne quitte pas le cercle du conseil
+  if (game.phase === 'vote' || game.phase === 'mayor') return false; // on ne quitte pas le cercle du conseil
   return true;
 }
 
@@ -264,7 +264,7 @@ function viewFor(p) {
     if (p.role === 'assassin') v.assassin = { target: n.assassinTarget, done: !!n.done.assassin };
     if (p.role === 'pyromane') v.pyro = { oiled: game.oiled, today: n.oilToday, lit: game.lit, light: !!n.burn, done: !!n.done.pyromane };
     if (p.role === 'sorciere' && game.phase === 'witch') {
-      v.witch = { potions: game.potions, done: n.witchDone };
+      v.witch = { potions: game.potions, done: n.witchDone, mine: n.victim === p.id };
       // elle voit les griffures sur la maison de la victime (à elle de la trouver)
       const vic = n.victim && get(n.victim);
       v.scratched = vic && vic.house ? [vic.house.i] : [];
@@ -276,7 +276,9 @@ function viewFor(p) {
   if (p.alive && p.role === 'pyromane') v.oilHouses = game.oiled.map(id => get(id)).filter(q => q && q.alive && q.house).map(q => q.house.i);
   if (p.alive && p.role === 'garde' && n && isNight() && n.guardTarget) v.shieldHouse = get(n.guardTarget)?.house?.i;
   if (isNight() && n && !p.alive) { v.wolfVotes = n.wolfVotes; v.wolfVictim = n.victim; } // les fantômes suivent tout
-  if (game.phase === 'vote') v.votes = game.votes;
+  if (game.phase === 'vote' || game.phase === 'mayor') v.votes = game.votes;
+  v.mayor = game.mayor;
+  if (game.phase === 'heir' && game.heir) v.heirFrom = game.heir.id;
   if (game.phase === 'day') v.ready = [...game.readyVote];
   if (game.phase === 'hunter' && game.hunter) v.hunterId = game.hunter.id;
   return v;
@@ -329,7 +331,7 @@ function startGame(force = null) {
     p.role = roles[i]; p.alive = true; p.spectator = false; p.lover = null; p.seen = {};
   });
   Object.assign(game, { day: 0, lastGuarded: null, oiled: [], lit: false, potions: { life: true, death: true }, lovers: null,
-    votes: {}, hunterQueue: [], hunter: null, winner: null });
+    votes: {}, hunterQueue: [], hunter: null, winner: null, mayor: null, heir: null, mayorQueue: null });
   game.readyVote.clear();
   for (const p of players) {
     const r = ROLE_INFO[p.role];
@@ -427,6 +429,7 @@ function kill(id, cause, deaths) {
   p.alive = false;
   deaths.push({ id, name: p.name, role: p.role, cause });
   if (p.role === 'chasseur') game.hunterQueue.push(id);
+  if (game.mayor === id) game.mayorQueue = id; // le maire mort désignera son successeur
   if (p.lover) kill(p.lover, 'amour', deaths);
 }
 const CAUSES = { loups: 'dévoré par les loups', poison: 'empoisonné', vote: 'éliminé par le village',
@@ -461,7 +464,32 @@ function resolveNight() {
 function afterDeaths(next) {
   if (game.hunterQueue.length) return startHunter(next);
   if (checkWin()) return;
+  if (game.mayorQueue) return startHeir(next);
   next();
+}
+// le maire mort désigne son successeur (sinon tirage au sort)
+function startHeir(next) {
+  const from = get(game.mayorQueue);
+  game.mayorQueue = null;
+  game.mayor = null;
+  const a = alive();
+  if (!a.length) return next();
+  game.phase = 'heir';
+  game.heir = { id: from.id, next };
+  sys(`🎖️ ${from.name} était le maire ! Il/elle a ${game.settings.timers.hunter} s pour désigner son successeur…`, 'phase');
+  setTimer(game.settings.timers.hunter, () => setMayor(a[Math.floor(Math.random() * a.length)].id, 'tiré au sort'));
+  broadcastState();
+}
+function setMayor(id, how) {
+  const next = game.heir && game.heir.next;
+  clearTimer();
+  game.mayor = id;
+  game.heir = null;
+  const m = get(id);
+  announce('🎖️ Nouveau maire', `${m.name} est le nouveau maire (${how}). En cas d'égalité au vote, sa voix compte double.`);
+  sys(`🎖️ ${m.name} devient maire (${how}).`, 'phase');
+  game.phase = 'day';
+  if (next) afterDeaths(next);
 }
 function startHunter(next) {
   const hid = game.hunterQueue.shift();
@@ -481,14 +509,36 @@ function startDay() {
   game.phase = 'day';
   game.readyVote.clear();
   sys('🗣️ Débat : déplacez-vous pour parler aux autres. Le vote suivra.', 'phase');
-  setTimer(game.settings.timers.day, startVote);
+  setTimer(game.settings.timers.day, () => (game.mayor && get(game.mayor)?.alive ? startVote() : startMayorVote()));
+  broadcastState();
+}
+function gatherCouncil() { for (const p of alive()) if (p.house) { const s = seatOf(p.house); teleport(p, s.x, s.y, 'circle'); } }
+function startMayorVote() {
+  game.phase = 'mayor';
+  game.votes = {};
+  gatherCouncil();
+  sys('🎖️ Élection du maire ! Le village se réunit sur la place : votez pour la personne qui deviendra maire (vous pouvez voter pour vous). En cas d\'égalité au vote, la voix du maire comptera double.', 'phase');
+  setTimer(game.settings.timers.vote, resolveMayorVote);
+  broadcastState();
+}
+function resolveMayorVote() {
+  const tally = {};
+  for (const [v, t] of Object.entries(game.votes)) { const vp = get(v); if (vp && vp.alive && get(t)?.alive) tally[t] = (tally[t] || 0) + 1; }
+  const max = Math.max(0, ...Object.values(tally));
+  let pool = Object.keys(tally).filter(t => tally[t] === max);
+  if (!pool.length) pool = alive().map(p => p.id);
+  const id = pool[Math.floor(Math.random() * pool.length)];
+  const how = max === 0 ? 'tiré au sort, personne n\'a voté' : pool.length > 1 ? `égalité à ${max} voix, tiré au sort` : `élu avec ${max} voix`;
+  game.mayor = id;
+  announce('🎖️ Le village a un maire', `${get(id).name} est élu(e) maire (${how}). En cas d'égalité au vote, sa voix compte double.`);
+  sys(`🎖️ ${get(id).name} est maire (${how}).`, 'phase');
+  setTimeout(startVote, 2500);
   broadcastState();
 }
 function startVote() {
   game.phase = 'vote';
   game.votes = {};
-  // tous les vivants se réunissent en cercle sur la place
-  for (const p of alive()) if (p.house) { const s = seatOf(p.house); teleport(p, s.x, s.y, 'circle'); }
+  gatherCouncil(); // tous les vivants se réunissent en cercle sur la place
   sys('🗳️ Le conseil du village se réunit sur la place ! Personne ne quitte le cercle avant la fin du vote. Cliquez sur un joueur pour voter contre lui.', 'phase');
   setTimer(game.settings.timers.vote, resolveVote);
   broadcastState();
@@ -496,14 +546,21 @@ function startVote() {
 function resolveVote() {
   const tally = {};
   for (const [v, t] of Object.entries(game.votes)) { const vp = get(v); if (vp && vp.alive && t) tally[t] = (tally[t] || 0) + 1; }
-  const max = Math.max(0, ...Object.values(tally));
-  const top = Object.keys(tally).filter(t => tally[t] === max);
+  let max = Math.max(0, ...Object.values(tally));
+  let top = Object.keys(tally).filter(t => tally[t] === max);
+  let mayorNote = '';
+  // égalité : la voix du maire compte double
+  const mv = game.mayor && get(game.mayor)?.alive ? game.votes[game.mayor] : null;
+  if (top.length > 1 && mv && top.includes(mv)) {
+    tally[mv]++; max = tally[mv]; top = [mv];
+    mayorNote = `\n🎖️ Égalité départagée par la voix du maire (${get(game.mayor).name}), qui compte double.`;
+  }
   const deaths = [];
   if (max === 0) announce('🗳️ Résultat du vote', 'Personne n\'a voté. Personne n\'est éliminé.');
   else if (top.length > 1) announce('🗳️ Résultat du vote', `Égalité entre ${top.map(t => get(t).name).join(' et ')}. Personne n'est éliminé.`);
   else {
     kill(top[0], 'vote', deaths);
-    announce('🗳️ Résultat du vote', `${get(top[0]).name} est éliminé(e) avec ${max} voix.\n\n${deathText(deaths)}`);
+    announce('🗳️ Résultat du vote', `${get(top[0]).name} est éliminé(e) avec ${max} voix.${mayorNote}\n\n${deathText(deaths)}`);
   }
   sys(deaths.length ? `🗳️ ${deaths.map(d => `${d.name} (${roleName(d.role)})`).join(', ')} quitte(nt) la partie.` : '🗳️ Personne n\'est éliminé.', 'phase');
   game.phase = 'day';
@@ -795,13 +852,19 @@ function attach(socket, joinData) {
     broadcastState();
   }));
   socket.on('vote', guard(t => {
-    if (game.phase !== 'vote' || !me.alive) return;
+    if ((game.phase !== 'vote' && game.phase !== 'mayor') || !me.alive) return;
     const p = aliveTarget(t);
-    if (!p) return;
+    if (!p || (game.phase === 'vote' && p.id === me.id)) return;
     game.votes[me.id] = p.id;
     broadcastState();
     const a = alive().filter(p => p.connected);
-    if (a.every(p => game.votes[p.id])) setTimer(3, resolveVote);
+    if (a.every(p => game.votes[p.id])) setTimer(3, game.phase === 'mayor' ? resolveMayorVote : resolveVote);
+  }));
+  // le maire mort désigne son successeur
+  socket.on('mayor-heir', guard(t => {
+    if (game.phase !== 'heir' || !game.heir || game.heir.id !== me.id) return;
+    const p = aliveTarget(t);
+    if (p) setMayor(p.id, `désigné(e) par ${me.name}`);
   }));
   // emotes avec les mains : visibles par ceux qui voient le joueur
   let lastEmote = 0;
@@ -952,6 +1015,7 @@ function botTick() {
       const st = Math.min(d, 33); b.sock.trigger('move', { x: p.x + dx / d * st, y: p.y + dy / d * st }); return false;
     };
     if (game.phase === 'hunter' && game.hunter && game.hunter.id === p.id) once('hunt', 1500, 4000, () => { const o = alive(); if (o.length) b.sock.trigger('hunter-shoot', pick(o).id); });
+    if (game.phase === 'heir' && game.heir && game.heir.id === p.id) once('heir', 1500, 4000, () => { const o = alive(); if (o.length) b.sock.trigger('mayor-heir', pick(o).id); });
     if (!p.alive) continue;
     const others = alive().filter(q => q.id !== p.id);
     if (game.phase === 'day' || game.phase === 'lobby') {
@@ -967,6 +1031,7 @@ function botTick() {
         else b.sock.trigger('emote', pick(EMOTES));
       }
     }
+    if (game.phase === 'mayor' && p.alive) once('mayor', 1500, 6000, () => b.sock.trigger('vote', pick(alive()).id));
     if (game.phase === 'vote') once('vote', 2000, 7000, () => {
       const opts = others.filter(q => !(isWolf(p) && isWolf(q)));
       if (opts.length) { b.sock.trigger('vote', pick(opts).id); if (Math.random() < .6) b.sock.trigger('emote', pick(['point', 'down', 'middle'])); }

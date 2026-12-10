@@ -111,11 +111,12 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 |---|---|
 | 🐺 Loup-Garou | Griffe chaque nuit la maison de sa victime |
 | 🧑‍🌾 Villageois | Aucun, mais vote le jour |
+| 🎖️ Maire | Élu par le village au conseil du **premier jour** (avant le vote). En cas d'égalité lors d'un vote, **sa voix compte double**. S'il meurt, **il désigne lui-même son successeur** (sinon tirage au sort) |
 | 🛡️ Garde | Chaque nuit, protège un joueur (E devant sa maison, lui-même compris) contre les loups, l'Assassin et le feu ; jamais la même personne deux nuits d'affilée |
 | 🗡️ Assassin | **Joue seul.** Poignarde un joueur chaque nuit (la Sorcière ne peut pas le sauver, le Garde si). Les loups ne peuvent pas le tuer ; le vote, si. Gagne s'il est le dernier survivant |
 | 🔥 Pyromane | **Joue seul.** Huile 1 ou 2 maisons par nuit ; une seule fois par partie, allume son briquet : tous les huilés brûlent à l'aube. Gagne s'il est le dernier survivant |
 | 🔮 Voyante | La nuit, sort de chez elle et ouvre la boîte aux lettres d'une maison (E) pour lire le rôle de l'habitant, puis rentre dormir. Les rôles découverts restent affichés pour elle |
-| 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
+| 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) — si c'est sa propre maison, elle est prévenue et peut se sauver sans sortir : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
 | 🏹 Chasseur | En mourant, abat un joueur |
 | 💘 Cupidon | Lie deux amoureux la 1ʳᵉ nuit. Les amoureux ont un **téléphone** (touche T) pour s'écrire en secret la nuit (eux seuls lisent les messages) ; au matin, le village apprend que « les amoureux se sont appelés » |
 | 👧 Petite Fille | Entrouvre sa porte (E) la nuit pour espionner les loups dans un cône étroit — risque d'être repérée |

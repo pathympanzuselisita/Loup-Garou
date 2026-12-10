@@ -183,6 +183,8 @@ socket.on('welcome', cfg => {
   if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, onPick: id => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
     if (S && S.phase === 'vote' && S.me.alive && id !== myId && P(id)?.alive) socket.emit('vote', id);
+    if (S && S.phase === 'mayor' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // élection : on peut voter pour soi
+    if (S && S.phase === 'heir' && S.heirFrom === myId && P(id)?.alive) socket.emit('mayor-heir', id);
   } });
   window.dbg = { get S() { return S; }, me, get visible() { return visible; }, emit: (...a) => socket.emit(...a), get scene() { return scene3d; }, reconnect: () => { socket.disconnect(); setTimeout(() => socket.connect(), 1500); } };
 });
@@ -213,7 +215,7 @@ socket.on('state', st => {
   const stepKey = `${st.phase}:${st.step || ''}:${st.day}`;
   if (isTouch && stepKey !== lastStepKey) {
     lastStepKey = stepKey;
-    $('#panel').classList.toggle('open', st.phase === 'lobby' || st.phase === 'vote' || st.phase === 'end' || needsAction() || (st.phase === 'night' && st.step === st.me.role));
+    $('#panel').classList.toggle('open', st.phase === 'lobby' || st.phase === 'vote' || st.phase === 'mayor' || st.phase === 'end' || needsAction() || (st.phase === 'night' && st.step === st.me.role));
   }
 });
 socket.on('chat', m => {
@@ -400,7 +402,7 @@ function canMoveClient() {
   if (!S) return false;
   if (S.phase === 'lobby' || S.phase === 'end' || !S.me.alive) return true;
   if (isNightPhase()) return !!S.canMove; // le serveur sait qui a le droit de sortir
-  if (S.phase === 'vote') return false; // on ne quitte pas le cercle du conseil
+  if (S.phase === 'vote' || S.phase === 'mayor') return false; // on ne quitte pas le cercle du conseil
   return true;
 }
 // ------------------------------------------------------- Voyante
@@ -492,7 +494,7 @@ let lastListKey = '';
 function renderAll() {
   if (!S || !CFG) return;
   const PH = { lobby: '🏡 Salle d\'attente', night: `🌙 Nuit ${S.day}${S.step ? ' — tour de ' + STEP_NAMES[S.step] : ''}`, witch: `🧪 Nuit ${S.day} — la sorcière`,
-    hunter: '🏹 Le chasseur vise…', day: `☀️ Jour ${S.day} — débat`, vote: `🗳️ Jour ${S.day} — vote`, end: '🏁 Fin de partie' };
+    hunter: '🏹 Le chasseur vise…', day: `☀️ Jour ${S.day} — débat`, vote: `🗳️ Jour ${S.day} — vote`, mayor: `🎖️ Jour ${S.day} — élection du maire`, heir: '🎖️ Le maire désigne son successeur', end: '🏁 Fin de partie' };
   $('#phaseLbl').textContent = PH[S.phase] || S.phase;
   // carte de rôle
   const rc = $('#rolecard');
@@ -541,7 +543,7 @@ function renderPanel() {
       ${['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'].map(rk => `<div class="row"><label>${R(rk).icon} ${R(rk).name}</label>
         <input type="checkbox" data-role="${rk}" ${st.roles[rk] ? 'checked' : ''}></div>`).join('')}
       <p><b>Chronos (secondes)</b></p>
-      ${[['night', 'Tour de chaque rôle (nuit)'], ['witch', 'Sorcière'], ['day', 'Débat'], ['vote', 'Vote'], ['hunter', 'Chasseur']].map(([k, l]) =>
+      ${[['night', 'Tour de chaque rôle (nuit)'], ['witch', 'Sorcière'], ['day', 'Débat'], ['vote', 'Vote / élection'], ['hunter', 'Chasseur / successeur']].map(([k, l]) =>
         `<div class="row"><label>${l}</label><input type="number" min="10" max="600" data-timer="${k}" value="${st.timers[k]}"></div>`).join('')}
       <button class="primary" data-act="start" ${n < 3 ? 'disabled' : ''} style="width:100%;margin-top:8px">▶ Lancer la partie</button>`;
     } else {
@@ -575,6 +577,7 @@ function renderPanel() {
   } else if (ph === 'witch') {
     if (S.witch && S.me.alive) {
       const w = S.witch;
+      if (w.mine && !w.done) h += `<p class="warn">😱 <b>Votre propre maison a été griffée !</b> ${w.potions.life ? 'Vous pouvez vous sauver avec la potion de vie, sans sortir.' : 'Vous n\'avez plus de potion de vie…'}</p>`;
       if (w.done) h += `<h4>🧪 C'est fait</h4><p class="done">Vous rentrez dormir.</p>`;
       else h += `<h4>🧪 Sorcière, sortez !</h4><p>Sortez de chez vous et trouvez la <b>maison griffée</b> par les loups. Devant une maison, appuyez sur <b>E</b> :</p>
         <p>${w.potions.life ? '💚 Devant la maison griffée : <b>potion de vie</b>, vous sauvez la victime.' : '<i>Potion de vie déjà utilisée.</i>'}</p>
@@ -594,12 +597,23 @@ function renderPanel() {
     h += `<h4>☀️ Débat</h4><p>Déplacez-vous vers les autres pour leur parler : seuls les joueurs dans votre cercle lisent vos messages. Accusez, défendez-vous !</p>`;
     if (S.me.alive) h += `<button data-act="ready-vote" class="${ready.includes(myId) ? 'sel' : ''}" style="width:100%">${ready.includes(myId) ? '✔ Prêt à voter' : 'Passer au vote'} (${ready.length}/${Math.floor(nAlive / 2) + 1})</button>`;
     else h += '<p>👻 Vous êtes mort : vous écoutez les vivants proches et parlez aux autres fantômes.</p>';
+  } else if (ph === 'mayor') {
+    const votes = S.votes || {};
+    const mine = votes[myId];
+    const count = id => Object.values(votes).filter(t => t === id).length;
+    h += `<h4>🎖️ Élection du maire</h4><p>Le village choisit son maire. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter pour lui — vous pouvez voter pour vous. En cas d'égalité lors des votes, la voix du maire comptera double.</p>`;
+    if (S.me.alive) h += `${mine ? '' : '<p class="warn">⚠ Vous n\'avez pas voté.</p>'}${targetBtns(living, 'vote', { sel: p => mine === p.id, extra: p => count(p.id) ? `${count(p.id)} 🎖️` : '' })}`;
+  } else if (ph === 'heir') {
+    const from = P(S.heirFrom);
+    if (S.heirFrom === myId) h += `<h4>🎖️ Désignez votre successeur</h4><p class="warn">Vous étiez le maire. Choisissez vite qui portera l'écharpe après vous (sinon, tirage au sort).</p>${targetBtns(living, 'mayor-heir')}`;
+    else h += `<h4>🎖️ Succession</h4><p>${esc(from?.name || 'Le maire')} désigne son successeur…</p>`;
   } else if (ph === 'vote') {
     const votes = S.votes || {};
     const mine = votes[myId];
     const count = id => Object.values(votes).filter(t => t === id).length;
     const voters = id => Object.entries(votes).filter(([, t]) => t === id).map(([v]) => P(v)?.name).filter(Boolean).join(', ');
-    h += `<h4>🗳️ Conseil du village</h4><p>Tout le village est réuni en cercle autour du feu : chacun entend tout le monde. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter contre lui.</p>`;
+    h += `<h4>🗳️ Conseil du village</h4><p>Tout le village est réuni en cercle autour du feu : chacun entend tout le monde. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter contre lui.</p>
+      ${S.mayor && P(S.mayor)?.alive ? `<p>🎖️ Maire : <b>${esc(P(S.mayor).name)}</b> — en cas d'égalité, sa voix compte double.</p>` : ''}`;
     if (S.me.alive) h += `${mine ? '' : '<p class="warn">⚠ Vous n\'avez pas voté.</p>'}${targetBtns(others, 'vote', { sel: p => mine === p.id, extra: p => count(p.id) ? `${count(p.id)} 🗳️` : '' })}`;
     h += `<div style="margin-top:8px;font-size:12px">${living.filter(p => count(p.id)).map(p => `<div><b>${esc(p.name)}</b> ← ${esc(voters(p.id))}</div>`).join('')}</div>`;
   } else if (ph === 'end') {
@@ -677,7 +691,7 @@ $('#panelBody').addEventListener('click', e => {
     case 'peek1': openCurtain(1); break;
     case 'peekclose': closeCurtain(); break;
     case 'start': case 'skip': case 'restart': case 'ready-vote': socket.emit(act); break;
-    case 'wolf-vote': case 'seer': case 'guard': case 'vote': case 'hunter-shoot': socket.emit(act, id); break;
+    case 'wolf-vote': case 'seer': case 'guard': case 'vote': case 'hunter-shoot': case 'mayor-heir': socket.emit(act, id); break;
     case 'cupid-pick':
       cupidSel = cupidSel.includes(id) ? cupidSel.filter(x => x !== id) : [...cupidSel, id].slice(-2);
       renderPanel(); break;
@@ -704,7 +718,7 @@ function renderList() {
   const lovers = S.lovers || [];
   const html = S.players.map(p => {
     const r = p.role && R(p.role);
-    const badges = (p.id === S.hostId ? '👑' : '') + (lovers.includes(p.id) ? '💘' : '') + (p.id === myId ? ' (vous)' : '');
+    const badges = (p.id === S.mayor ? '🎖️' : '') + (p.id === S.hostId ? '👑' : '') + (lovers.includes(p.id) ? '💘' : '') + (p.id === myId ? ' (vous)' : '');
     return `<li class="${p.alive ? '' : 'dead'} ${p.connected ? '' : 'off'}"><span class="dot" style="background:${esc(p.color)}"></span>
       <span class="lv">Nv ${p.level || 1}</span><span class="nm">${esc(p.name)} ${badges}</span><span class="rl">${r && S.phase !== 'lobby' ? r.icon + ' ' + esc(r.name) : ''}</span></li>`;
   }).join('');
@@ -754,7 +768,7 @@ function frame(t) {
   if (wolfActive()) { const hs = nearHouseToScratch(); msg = hs ? `🐾 E : griffer la maison de ${hs.name}` : ''; }
   else if (isNightPhase() && S.me.alive) {
     if (roleOut()) { const rt = roleTarget(); msg = rt ? rt.label : `${STEP_NAMES[S.me.role]} : allez devant une maison…`; }
-    else if (witchRoaming()) { const wt = witchTarget(); msg = wt ? (wt.act === 'save' ? `💚 E : sauver ${wt.p.name} (potion de vie)` : `☠️ E : empoisonner ${wt.p.name} (potion de mort)`) : '🧪 Trouvez la maison griffée…'; }
+    else if (witchRoaming()) { const wt = witchTarget(); msg = wt ? (wt.act === 'save' ? (wt.p.id === myId ? '😱 Votre maison est griffée ! E : vous sauver (potion de vie)' : `💚 E : sauver ${wt.p.name} (potion de vie)`) : `☠️ E : empoisonner ${wt.p.name} (potion de mort)`) : '🧪 Trouvez la maison griffée…'; }
     else if (seerRoaming()) { const mb = nearMailbox(); msg = mb ? `📬 E : ouvrir la boîte aux lettres de ${mb.name}` : '🔮 Allez jusqu\'à une boîte aux lettres'; }
     else if (seerOutside()) msg = '🌙 Vous rentrez dormir…';
     else if (canPhone() && !(isGirlNight() && S.peek)) msg = S.call ? `📞 En ligne avec ${P(S.me.lover).name}…` : `💤 Vous dormez… (📞 T : appeler ${P(S.me.lover).name})`;
@@ -779,9 +793,10 @@ function frame(t) {
     const pos = posOf(p.id) || me;
     const b = bubbles.get(p.id);
     const rt = p.id !== myId ? roleText(p) : '';
-    entities.push({ id: p.id, name: rt ? `${p.name} · ${rt}` : `${p.name} · Nv ${p.level || 1}`, color: p.color, alive: p.alive, role: S.phase === 'lobby' ? null : p.role, x: pos.x, y: pos.y,
+    const mayorTag = p.id === S.mayor && p.alive ? '🎖️ ' : '';
+    entities.push({ id: p.id, name: mayorTag + (rt ? `${p.name} · ${rt}` : `${p.name} · Nv ${p.level || 1}`), color: p.color, alive: p.alive, role: S.phase === 'lobby' ? null : p.role, x: pos.x, y: pos.y,
       isMe: p.id === myId, bubble: b && b.until > now ? b.text : null,
-      votes: S.phase === 'vote' ? Object.values(S.votes || {}).filter(t => t === p.id).length : 0 });
+      votes: S.phase === 'vote' || S.phase === 'mayor' ? Object.values(S.votes || {}).filter(t => t === p.id).length : 0 });
   }
   for (const id of visible) if (id.startsWith('anon_') && others.get(id)) {
     const o = others.get(id), b = bubbles.get(id);
@@ -791,19 +806,21 @@ function frame(t) {
   const owners = {};
   for (const p of S.players) if (p.house) owners[p.house.i] = { ...p, roleText: p.id !== myId ? roleText(p) : '' };
   scene3d.frame(dt, {
-    phase: S.phase, night: isNightPhase(), seerRoam: seerOutside(), myVote: S.phase === 'vote' ? (S.votes || {})[myId] : null, alive: S.me.alive, wolf: wolfActive(), scratched: S.scratched || [], oil: S.oilHouses || [], shield: S.shieldHouse, me, entities, owners,
+    phase: S.phase === 'mayor' ? 'vote' : S.phase, night: isNightPhase(), seerRoam: seerOutside(), myVote: S.phase === 'vote' || S.phase === 'mayor' ? (S.votes || {})[myId] : null, alive: S.me.alive, wolf: wolfActive(), scratched: S.scratched || [], oil: S.oilHouses || [], shield: S.shieldHouse, me, entities, owners,
     peek: isGirlNight() && S.peek ? { angle: peekAngle, pitch: peekPitch, win: peekWin, half: CFG.peek.half, range: CFG.peek.range } : null,
     ajar: nightInfo.ajar && isNightPhase() ? nightInfo.ajar : null,
     showRing: S.phase !== 'lobby' && S.phase !== 'end' && (!isNightPhase() || wolfActive() || !S.me.alive),
   });
 }
 function needsAction() {
+  if (S.phase === 'heir') return S.heirFrom === myId; // le maire mort désigne son successeur
   if (!S.me.alive) return false;
   const r = S.me.role;
   if (S.phase === 'night') return (r === 'loup' && S.step === 'loups' && !(S.wolfVotes || {})[myId]) || (r === 'voyante' && S.step === 'voyante' && !S.seerTarget) || (r === 'cupidon' && S.step === 'cupidon' && !S.cupid) || (roleOut() && true);
   if (S.phase === 'witch') return !!(S.witch && !S.witch.done);
   if (S.phase === 'vote') return !(S.votes || {})[myId];
   if (S.phase === 'hunter') return S.hunterId === myId;
+  if (S.phase === 'mayor') return !(S.votes || {})[myId];
   return false;
 }
 requestAnimationFrame(frame);
