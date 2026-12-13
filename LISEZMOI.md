@@ -29,6 +29,25 @@ déclarent dans `accounts.js` (liste `SKINS`).
   d'environnement `DATABASE_URL` (par exemple une base gratuite Neon, https://neon.tech).
   Sans elle, sur Render, les comptes sont effacés à chaque redémarrage.
 
+## À la manette
+
+Branchez (ou connectez en Bluetooth) une manette Xbox ou PlayStation, puis appuyez sur un bouton :
+le jeu la détecte et affiche les bons symboles.
+
+| Action | Xbox | PlayStation |
+|---|---|---|
+| Se déplacer | Stick gauche | Stick gauche |
+| Tourner la caméra (ou regarder derrière le rideau) | Stick droit | Stick droit |
+| Zoomer / dézoomer | LT / RT | L2 / R2 |
+| Action (griffer, boîte aux lettres, potion, protéger, huiler…) | Ⓐ | ✕ |
+| Retour / fermer / refermer le rideau | Ⓑ | ○ |
+| Téléphone des amoureux | Ⓧ | □ |
+| Panneau du jeu (voter, choisir une cible…) | Ⓨ ou Menu | △ ou Options |
+| Se déplacer dans le panneau / les menus | Croix | Croix |
+| Emotes 👍 👎 👉 🤚 (hors panneau) | Croix ↑ ↓ → ← | Croix ↑ ↓ → ← |
+| Emote 🖕 | View | Create |
+| Rideau gauche / droit (Petite Fille) | LB / RB | L1 / R1 |
+
 ## Sur téléphone
 
 Le jeu se joue sur téléphone et tablette **en mode paysage** (en portrait, un message demande de

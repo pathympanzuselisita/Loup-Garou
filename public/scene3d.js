@@ -795,5 +795,8 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   // demi-angle horizontal du champ de la caméra (pour l'ouverture du rideau à l'écran)
   function hHalfFov() { return Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect); }
   setHouses(cfg.houses || []);
-  return { frame, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses };
+  return { frame, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses,
+    // manette : stick droit (caméra) et gâchettes (zoom)
+    rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.3, Math.min(1.35, cam.pitch + dpitch)); },
+    zoomBy(f) { cam.dist = Math.max(6, Math.min(80, cam.dist * f)); } };
 }

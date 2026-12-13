@@ -635,7 +635,8 @@ function renderPanel() {
   if (document.activeElement && $('#panelBody').contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && ph === 'lobby') return;
   lastPanelKey = key;
   // sur téléphone, la touche E devient le bouton d'action
-  if (isTouch) h = h.replace(/<b>E<\/b>/g, '<b>le bouton d\'action</b>').replace(/\(touche E\)/g, '(bouton d\'action)').replace(/ \((T|E|Q|D)\)/g, '');
+  if (gp.active) { const g = GL(); h = h.replace(/<b>E<\/b>/g, `<b>${g.A}</b>`).replace(/\(touche E\)/g, `(${g.A})`).replace(/\(Q\)/g, `(${g.LB})`).replace(/\(D\)/g, `(${g.RB})`).replace(/\(T\)/g, `(${g.X})`).replace(/\(E\)/g, `(${g.B})`); }
+  else if (isTouch) h = h.replace(/<b>E<\/b>/g, '<b>le bouton d\'action</b>').replace(/\(touche E\)/g, '(bouton d\'action)').replace(/ \((T|E|Q|D)\)/g, '');
   $('#panelBody').innerHTML = h;
 }
 function rolePanel(role) {
@@ -745,6 +746,7 @@ function frame(t) {
     if (keys.has('q') || keys.has('a') || keys.has('arrowleft')) dx--;
     if (keys.has('d') || keys.has('arrowright')) dx++;
     if (joy.active) { dx += joy.x; dy += joy.y; } // joystick tactile (analogique)
+    if (gp.move.x || gp.move.y) { dx += gp.move.x; dy += gp.move.y; } // stick gauche de la manette
     if (Math.hypot(dx, dy) > 0.15) {
       const l = Math.hypot(dx, dy), sp = (S.me.alive ? 230 : 320) * dt * Math.min(1, l), yaw = scene3d.yaw;
       const mx = (Math.cos(yaw) * dx - Math.sin(yaw) * -dy) / l, my = (-Math.sin(yaw) * dx - Math.cos(yaw) * -dy) / l;
@@ -782,6 +784,7 @@ function frame(t) {
   cb.hidden = !inCall;
   cb.classList.toggle('ringing', inCall && Date.now() < ringUntil);
   const cm = $('#centerMsg');
+  if (gp.active) msg = msg.replace(/\bE :/, `${GL().A} :`).replace('Q ou D :', `${GL().LB} ou ${GL().RB} :`);
   if (cm.textContent !== msg) cm.textContent = msg;
   cm.hidden = !msg;
 
@@ -902,3 +905,111 @@ if (isTouch) {
   };
   document.getElementById('game').addEventListener('pointerdown', goLandscape, { once: true });
 }
+
+// ============================================ manette (API Gamepad, disposition standard Xbox / PlayStation)
+// Stick gauche : se déplacer · stick droit : caméra · LT / RT : zoom
+// Ⓐ : action (griffer, boîte aux lettres, protéger…) · Ⓑ : retour · Ⓨ / Start : naviguer dans le panneau
+// Ⓧ : téléphone des amoureux · croix : emotes (Select : 🖕) · LB / RB : rideau gauche / droit (Petite Fille)
+const gp = { active: false, prev: [], move: { x: 0, y: 0 }, focusIdx: -1, panelNav: false, ps: false };
+// symboles affichés : PlayStation (✕ ○ □ △) ou Xbox (Ⓐ Ⓑ Ⓧ Ⓨ), selon la manette branchée
+const GL = () => gp.ps
+  ? { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', SEL: 'Create', START: 'Options', NAME: 'PlayStation' }
+  : { A: 'Ⓐ', B: 'Ⓑ', X: 'Ⓧ', Y: 'Ⓨ', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', SEL: 'View', START: 'Menu', NAME: 'Xbox' };
+function updateGpHint() {
+  const g = GL();
+  $('#gpHint').textContent = `🎮 Stick G : bouger · Stick D : caméra · ${g.A} action · ${g.Y} panneau · ${g.B} retour · ✚ emotes · ${g.X} téléphone · ${g.LT}/${g.RT} zoom`;
+}
+const isPlayStation = id => /playstation|dualshock|dualsense|wireless controller|054c/i.test(id || '');
+const GP_DZ = 0.2;
+const gpDz = v => (Math.abs(v || 0) < GP_DZ ? 0 : (v - Math.sign(v) * GP_DZ) / (1 - GP_DZ));
+const isShown = el => el && el.offsetParent !== null;
+window.addEventListener('gamepadconnected', e => {
+  gp.ps = isPlayStation(e.gamepad.id); updateGpHint();
+  const g = GL();
+  addLog(`🎮 Manette ${g.NAME} connectée : ${g.A} action · ${g.Y} panneau · ${g.B} retour · croix : emotes.`, 'sys');
+  lastPanelKey = ''; if (S) renderPanel();
+});
+window.addEventListener('gamepaddisconnected', () => { gp.move.x = gp.move.y = 0; addLog('🎮 Manette déconnectée.', 'sys'); });
+// éléments que la croix permet de parcourir, selon ce qui est affiché
+function gpFocusables() {
+  let root = null;
+  if (!$('#modal').hidden) root = $('#modal');
+  else if (!$('#devModal').hidden) root = $('#devModal');
+  else if (!$('#login').hidden) root = $('#login');
+  else if (gp.panelNav) root = $('#panelBody');
+  if (!root) return [];
+  return [...root.querySelectorAll('button:not([disabled]), input, select')].filter(isShown);
+}
+function gpApplyFocus(list) {
+  document.querySelectorAll('.gp-focus').forEach(el => { if (el !== list[gp.focusIdx]) el.classList.remove('gp-focus'); });
+  const el = list[gp.focusIdx];
+  if (el && !el.classList.contains('gp-focus')) { el.classList.add('gp-focus'); el.scrollIntoView({ block: 'nearest' }); }
+}
+function gpMoveFocus(list, d) {
+  if (!list.length) return;
+  gp.focusIdx = gp.focusIdx < 0 ? (d > 0 ? 0 : list.length - 1) : (gp.focusIdx + d + list.length) % list.length;
+  gpApplyFocus(list);
+}
+function setPanelNav(on) {
+  gp.panelNav = on; gp.focusIdx = -1;
+  document.querySelectorAll('.gp-focus').forEach(el => el.classList.remove('gp-focus'));
+  if (isTouch) $('#panel').classList.toggle('open', on);
+  $('#panel').classList.toggle('gp-nav', on);
+  if (on) gpMoveFocus(gpFocusables(), 1);
+}
+let gpLastRoot = null;
+function pollGamepad() {
+  requestAnimationFrame(pollGamepad);
+  const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+  const pad = pads.find(p => p && p.connected);
+  if (!pad) { gp.move.x = gp.move.y = 0; return; }
+  const down = i => !!(pad.buttons[i] && pad.buttons[i].pressed);
+  const hit = i => down(i) && !gp.prev[i];
+  if (!gp.active && (pad.buttons.some(b => b.pressed) || pad.axes.some(a => Math.abs(a) > 0.5))) {
+    gp.ps = isPlayStation(pad.id); updateGpHint();
+    gp.active = true; document.body.classList.add('gamepad'); lastPanelKey = ''; if (S) renderPanel();
+  }
+  // déplacement + caméra
+  gp.move.x = gpDz(pad.axes[0]); gp.move.y = gpDz(pad.axes[1]);
+  const rx = gpDz(pad.axes[2]), ry = gpDz(pad.axes[3]);
+  if (scene3d && (rx || ry)) {
+    if (isGirlNight() && S.peek) { // Petite Fille : le stick droit tourne la tête derrière le rideau
+      const h = myHouse();
+      if (h) { peekAngle = Math.max(h.face - 0.7, Math.min(h.face + 0.7, peekAngle + rx * 0.03)); peekPitch = Math.max(-0.35, Math.min(0.25, peekPitch - ry * 0.02)); sendPeek(false); }
+    } else scene3d.rotate(-rx * 0.045, ry * 0.025);
+  }
+  if (scene3d) { const lt = pad.buttons[6] ? pad.buttons[6].value : 0, rt = pad.buttons[7] ? pad.buttons[7].value : 0; if (lt > 0.1) scene3d.zoomBy(1 + lt * 0.03); if (rt > 0.1) scene3d.zoomBy(1 - rt * 0.03); }
+  // interface : fenêtres, accueil ou panneau en mode navigation
+  const list = gpFocusables();
+  const root = list.length ? list[0].closest('#modal, #devModal, #login, #panelBody') : null;
+  if (root !== gpLastRoot) { gpLastRoot = root; gp.focusIdx = -1; if (root && root !== $('#panelBody')) gpMoveFocus(list, 1); }
+  if (list.length) {
+    if (gp.focusIdx >= list.length) gp.focusIdx = list.length - 1;
+    gpApplyFocus(list); // le panneau se redessine souvent : on remet la surbrillance
+    if (hit(12) || hit(14)) gpMoveFocus(list, -1);
+    if (hit(13) || hit(15)) gpMoveFocus(list, 1);
+    if (hit(0)) { const el = list[gp.focusIdx]; if (el) { if (el.tagName === 'INPUT' && el.type !== 'checkbox') el.focus(); else el.click(); } }
+    if (hit(1)) {
+      if (!$('#modal').hidden) $('#modal').hidden = true;
+      else if (!$('#devModal').hidden) $('#devModal').hidden = true;
+      else if (gp.panelNav) setPanelNav(false);
+    }
+  } else if (S && joined) {
+    // en jeu : action, emotes, téléphone, rideaux
+    if (hit(0)) { const a = eAction(); if (a) a.run(); }
+    if (hit(12)) emote('up');
+    if (hit(13)) emote('down');
+    if (hit(15)) emote('point');
+    if (hit(14)) emote('maybe');
+    if (hit(8)) emote('middle');
+    if (isGirlNight() && S.step === 'loups') {
+      if (hit(4)) openCurtain(0);
+      if (hit(5)) openCurtain(1);
+      if (hit(1)) closeCurtain();
+    }
+  }
+  if (S && joined && $('#modal').hidden && (hit(3) || hit(9))) setPanelNav(!gp.panelNav);
+  if (S && joined && hit(2) && canPhone()) socket.emit('phone');
+  gp.prev = pad.buttons.map(b => b.pressed);
+}
+requestAnimationFrame(pollGamepad);
