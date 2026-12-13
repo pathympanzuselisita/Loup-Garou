@@ -186,7 +186,7 @@ socket.on('welcome', cfg => {
     if (S && S.phase === 'mayor' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // élection : on peut voter pour soi
     if (S && S.phase === 'heir' && S.heirFrom === myId && P(id)?.alive) socket.emit('mayor-heir', id);
   } });
-  window.dbg = { get S() { return S; }, me, get visible() { return visible; }, emit: (...a) => socket.emit(...a), get scene() { return scene3d; }, reconnect: () => { socket.disconnect(); setTimeout(() => socket.connect(), 1500); } };
+  window.dbg = { get S() { return S; }, me, get visible() { return visible; }, emit: (...a) => socket.emit(...a), get scene() { return scene3d; }, heading: () => scene3d.myHeading, reconnect: () => { socket.disconnect(); setTimeout(() => socket.connect(), 1500); } };
 });
 socket.on('teleport', p => {
   me.x = p.x; me.y = p.y;

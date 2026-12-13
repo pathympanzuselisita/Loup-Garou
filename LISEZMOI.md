@@ -95,6 +95,8 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 
 - **Commandes** : ZQSD / WASD / flèches pour bouger (par rapport à la caméra), **glisser la souris**
   pour tourner la caméra, **molette** pour zoomer, **Entrée** pour écrire.
+- **Caméra à la 3e personne** : elle suit le personnage de dos. On peut la tourner librement (souris,
+  doigt ou stick droit) ; dès qu'on lâche, elle revient d'elle-même derrière le personnage.
 - Chaque joueur a **sa maison** (son nom est affiché au-dessus). La nuit, on y est enfermé et on
   voit l'intérieur par le dessus ; au matin, on ressort devant sa porte.
 - **Chat de proximité** : seuls les joueurs dans ton cercle pointillé lisent tes messages.

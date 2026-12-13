@@ -550,7 +550,10 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   hearRing.rotation.x = -Math.PI / 2; hearRing.position.y = .07; scene.add(hearRing);
 
   // ------------------------------------------------------------- caméra
-  const cam = { yaw: 0.6, pitch: 0.75, dist: 15, target: new THREE.Vector3(), curPitch: .75, curDist: 15 };
+  // caméra à la 3e personne : librement orientable, puis elle revient d'elle-même derrière le personnage
+  const CAM_PITCH = 0.55, FOLLOW_DELAY = 700; // hauteur par défaut, délai (ms) avant de se replacer
+  let lastMe = null; // mon personnage
+  const cam = { yaw: 0.6, pitch: CAM_PITCH, dist: 12, target: new THREE.Vector3(), curPitch: CAM_PITCH, curDist: 12, manualAt: 0 };
   // un doigt / la souris : tourner la caméra (ou toucher un joueur) ; deux doigts : pincer pour zoomer
   let drag = null, pinch = null;
   const pointers = new Map();
@@ -567,6 +570,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     if (!drag) return;
     const k = mobile ? 1.4 : 1;
     cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.008 * k;
+    cam.manualAt = performance.now();
     cam.pitch = Math.max(0.3, Math.min(1.35, drag.pitch + (e.clientY - drag.y) * 0.005 * k));
   });
   const pointerEnd = e => {
@@ -652,7 +656,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     const meW = toW(V.me.x, V.me.y);
     // maison où se trouve le joueur
     let inside = null;
-    for (const h of houses) if (Math.hypot(V.me.x - h.h.x, V.me.y - h.h.y) < 62) inside = h;
+    for (const h of houses) if (Math.hypot(V.me.x - h.h.x, V.me.y - h.h.y) < 52) inside = h; // (contre le mur = dehors)
 
     // --- maisons : nom, fenêtres, portes
     for (const h of houses) {
@@ -687,12 +691,14 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
 
     // --- personnages
     const seen = new Set();
+    let meChar = null;
     for (const e of V.entities) {
       seen.add(e.id);
       const c = chars.get(e.id) || makeChar(e);
       const dx = e.x - c.x, dy = e.y - c.y, moved = Math.hypot(dx, dy);
       c.x = e.x; c.y = e.y;
-      if (moved > 0.5) { c.heading = Math.atan2(dx, dy); c.walk += moved * 0.06; }
+      if (moved > 0.5 && moved < 60) { c.heading = Math.atan2(dx, dy); c.walk += moved * 0.06; } // (un grand saut = téléportation, pas une marche)
+      if (e.isMe) { meChar = c; lastMe = c; }
       if (V.phase === 'vote' && e.alive && Math.hypot(e.x - cfg.center.x, e.y - cfg.center.y) < cfg.councilRadius + 30)
         c.heading = Math.atan2(cfg.center.x - e.x, cfg.center.y - e.y); // au conseil, tout le monde regarde le feu
       const cur = c.inner.rotation.y; let dh = c.heading - cur; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -741,6 +747,14 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     } else ajarLight.intensity = 0;
 
     // --- caméra
+    // 3e personne : une fois la souris / le doigt / le stick relâché, la caméra revient derrière le personnage
+    const topDown = inside && night && V.alive && !V.wolf && !V.seerRoam;
+    if (meChar && !drag && !pinch && !V.peek && !topDown && V.phase !== 'vote' && performance.now() - cam.manualAt > FOLLOW_DELAY) {
+      const behind = meChar.heading + Math.PI;
+      const dyaw = Math.atan2(Math.sin(behind - cam.yaw), Math.cos(behind - cam.yaw));
+      cam.yaw += dyaw * Math.min(1, dt * 2.5);
+      cam.pitch += (CAM_PITCH - cam.pitch) * Math.min(1, dt * 2);
+    }
     let wantPitch = cam.pitch, wantDist = cam.dist;
     const tgt = meW.clone();
     if (V.phase === 'vote' && V.alive) { // au conseil : vue d'ensemble du cercle
@@ -779,8 +793,10 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   function faceHouseFrom(x, y) {
     let best = null, bd = 1e9;
     for (const h of houseList) { const d = Math.hypot(x - h.x, y - h.y); if (d < bd) { bd = d; best = h; } }
-    if (best && bd < 160) cam.yaw = Math.atan2(Math.cos(best.face), Math.sin(best.face));
+    if (best && bd < 160) { cam.yaw = Math.atan2(Math.cos(best.face), Math.sin(best.face)); turnMeWithCamera(); }
   }
+  // après une téléportation : le personnage tourne le dos à la caméra (elle est donc déjà derrière lui)
+  function turnMeWithCamera() { if (lastMe) { lastMe.heading = cam.yaw + Math.PI; lastMe.inner.rotation.y = lastMe.heading; } }
   function playEmote(id, type) { const c = chars.get(id); if (c && POSES[type]) c.emote = { type, start: performance.now() }; }
   // au conseil : caméra derrière le joueur, tournée vers le feu
   // la Voyante ouvre une boîte aux lettres : le drapeau se lève et le rôle apparaît
@@ -791,12 +807,12 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     h.flag.rotation.z = -Math.PI / 2;
     setTimeout(() => { h.g.remove(card); disposeObj(card); h.flag.rotation.z = 0; }, 5000);
   }
-  function faceCenterFrom(x, y) { cam.yaw = Math.atan2(x - cfg.center.x, y - cfg.center.y); }
+  function faceCenterFrom(x, y) { cam.yaw = Math.atan2(x - cfg.center.x, y - cfg.center.y); turnMeWithCamera(); }
   // demi-angle horizontal du champ de la caméra (pour l'ouverture du rideau à l'écran)
   function hHalfFov() { return Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect); }
   setHouses(cfg.houses || []);
-  return { frame, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses,
+  return { frame, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses, get myHeading() { return lastMe ? lastMe.heading : 0; },
     // manette : stick droit (caméra) et gâchettes (zoom)
-    rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.3, Math.min(1.35, cam.pitch + dpitch)); },
+    rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.3, Math.min(1.35, cam.pitch + dpitch)); cam.manualAt = performance.now(); },
     zoomBy(f) { cam.dist = Math.max(6, Math.min(80, cam.dist * f)); } };
 }
