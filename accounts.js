@@ -20,10 +20,20 @@ function levelInfo(xp) {
 // Gains d'XP en fin de partie
 const XP = { played: 20, win: 40, survived: 10 };
 
-// Skins (à compléter plus tard) : chaque skin se débloque à un niveau.
+// Skins : accessoires portés par le personnage, débloqués en montant de niveau
+// (la couleur du joueur ne change pas : on le reconnaît toujours).
 const SKINS = [
-  { id: 'classique', name: 'Classique', level: 1 },
+  { id: 'classique', name: 'Classique', icon: '🙂', level: 1 },
+  { id: 'paille', name: 'Chapeau de paille', icon: '👒', level: 2 },
+  { id: 'bucheron', name: 'Bûcheron', icon: '🧣', level: 3 },
+  { id: 'capuche', name: 'Cape à capuche', icon: '🧥', level: 4 },
+  { id: 'plume', name: 'Chapeau à plume', icon: '🪶', level: 5 },
+  { id: 'fleurs', name: 'Couronne de fleurs', icon: '🌸', level: 6 },
+  { id: 'noble', name: 'Haut-de-forme', icon: '🎩', level: 8 },
+  { id: 'roi', name: 'Couronne royale', icon: '👑', level: 10 },
+  { id: 'lune', name: 'Lune de sang', icon: '🌕', level: 15 },
 ];
+const skinOk = (id, level) => SKINS.some(k => k.id === id && k.level <= level);
 
 // ------------------------------------------------------ mots de passe
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
@@ -186,6 +196,15 @@ async function openAccounts() {
       if (String(confirm || '').trim().toLowerCase() !== u.name.toLowerCase()) throw new Error('Tapez votre pseudo exactement pour confirmer.');
       await store.deleteUser(userId);
     },
+    // choisir son skin (seulement s'il est débloqué à son niveau)
+    async setSkin(userId, skin) {
+      const u = await store.userById(userId);
+      if (!u) throw new Error('Compte introuvable.');
+      const lv = levelInfo(u.xp || 0).level;
+      if (!skinOk(skin, lv)) throw new Error('Ce skin n\'est pas encore débloqué.');
+      await store.updateUser(userId, { skin });
+      return publicUser({ ...u, skin });
+    },
     // fin de partie : ajoute l'XP et renvoie { user, gained, levelUp }
     async reward(userId, { won, survived }) {
       const u = await store.userById(userId);
@@ -195,9 +214,10 @@ async function openAccounts() {
       const f = { xp: (u.xp || 0) + gained, games: (u.games || 0) + 1, wins: (u.wins || 0) + (won ? 1 : 0) };
       await store.updateUser(userId, f);
       const user = publicUser({ ...u, ...f });
-      return { user, gained, levelUp: user.level > before };
+      const unlocked = SKINS.filter(k => k.level > before && k.level <= user.level);
+      return { user, gained, levelUp: user.level > before, unlocked };
     },
   };
 }
 
-module.exports = { openAccounts, levelInfo };
+module.exports = { openAccounts, levelInfo, SKINS, skinOk };

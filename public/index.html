@@ -28,7 +28,7 @@
     <!-- accueil une fois connecté -->
     <div id="homeBox" hidden>
       <div class="account">
-        <div class="acc-top"><span class="acc-name" id="accName"></span><span class="acc-lv" id="accLv"></span><button id="friendsBtn" class="small" type="button">👥 Amis PGU</button><button id="logoutBtn" class="small" type="button">Se déconnecter</button></div>
+        <div class="acc-top"><span class="acc-name" id="accName"></span><span class="acc-lv" id="accLv"></span><button id="skinsBtn" class="small" type="button">🎭 Skins</button><button id="friendsBtn" class="small" type="button">👥 Amis PGU</button><button id="logoutBtn" class="small" type="button">Se déconnecter</button></div>
         <div class="xpbar"><div id="accXp"></div></div>
         <div class="acc-stats" id="accStats"></div>
         <button id="deleteBtn" class="link-danger" type="button">Supprimer mon compte</button>
@@ -47,13 +47,14 @@
         <li><kbd>Z Q S D</kbd> / <kbd>W A S D</kbd> / flèches : se déplacer</li>
         <li><kbd>Entrée</kbd> : écrire dans le chat — seuls les joueurs proches vous lisent</li>
         <li>La nuit, chaque rôle doit agir <b>avant la fin du chrono</b>, sinon son action est perdue</li>
-        <li>Chaque partie rapporte de l'XP : montez de niveau pour débloquer des skins (bientôt !)</li>
+        <li>Chaque partie rapporte de l'XP : montez de niveau pour débloquer des skins (bouton 🎭 Skins)</li>
       </ul>
     </div>
   </div>
 </div>
 
 <!-- Amis PGU -->
+<div id="skinsModal" class="pgu-modal" hidden><div class="pgu-card" id="skinsCard"></div></div>
 <div id="friendsModal" class="pgu-modal" hidden><div class="pgu-card" id="friendsCard"></div></div>
 <div id="inviteCard" class="invite-card" hidden></div>
 

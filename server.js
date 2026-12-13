@@ -8,7 +8,7 @@ const http = require('http');
 const path = require('path');
 const os = require('os');
 const { Server } = require('socket.io');
-const { openAccounts } = require('./accounts');
+const { openAccounts, SKINS, skinOk } = require('./accounts');
 const pgu = require('./pgu');
 const crypto = require('crypto');
 const devFails = new Map();
@@ -248,7 +248,7 @@ function viewFor(p) {
     me: { id: p.id, role: p.role, alive: p.alive, lover: p.lover, spectator: p.spectator },
     players: all().map(q => ({
       id: q.id, name: q.name, color: q.color, alive: q.alive, connected: q.connected,
-      spectator: q.spectator, house: q.house, role: knownRole(p, q), level: q.level || 1,
+      spectator: q.spectator, house: q.house, role: knownRole(p, q), level: q.level || 1, skin: q.skin || 'classique',
     })),
   };
   const seeAll = game.phase === 'end' || !p.alive;
@@ -601,7 +601,8 @@ function endGame(winner) {
       if (!r) return;
       p.level = r.user.level;
       sys(`⭐ +${r.gained} XP${won ? ' (victoire !)' : ''} — niveau ${r.user.level} (${r.user.into}/${r.user.need} XP)`, 'seer', p.id);
-      if (r.levelUp) announce(`🎉 Niveau ${r.user.level} !`, `Bravo ${p.name}, vous passez au niveau ${r.user.level} !`, p.id);
+      if (r.levelUp) announce(`🎉 Niveau ${r.user.level} !`, `Bravo ${p.name}, vous passez au niveau ${r.user.level} !` +
+        (r.unlocked && r.unlocked.length ? `\n\n🎭 Nouveau skin débloqué : ${r.unlocked.map(k => `${k.icon} ${k.name}`).join(', ')} ! Choisissez-le depuis l'accueil.` : ''), p.id);
       if (p.connected) io.to(p.socketId).emit('account', r.user);
       broadcastState();
     }).catch(e => console.error('XP', e.message));
@@ -630,12 +631,12 @@ function attach(socket, joinData) {
     me = get(id);
     if (me) {
       if (me.connected && me.socketId !== socket.id) io.sockets.sockets.get(me.socketId)?.disconnect(true);
-      me.level = user.level;
+      me.level = user.level; me.skin = user.skin;
     } else {
       const used = new Set(all().map(p => p.color));
       me = { id, name, color: COLORS.find(c => !used.has(c)) || COLORS[game.players.size % COLORS.length],
         x: CENTER.x + rnd(-120, 120), y: CENTER.y + rnd(-120, 120), alive: true, role: null,
-        house: null, lover: null, seen: {}, spectator: false, level: user.level, bot: !!user.bot };
+        house: null, lover: null, seen: {}, spectator: false, level: user.level, skin: user.skin || 'classique', bot: !!user.bot };
       if (game.phase !== 'lobby') { me.alive = false; me.spectator = true; me.role = 'spectateur'; }
       game.players.set(id, me);
       sys(`${name} rejoint le village.`);
@@ -987,7 +988,9 @@ function addBots(n) {
   n = Math.max(1, Math.min(HOUSE_COUNT - 1, n | 0));
   for (let j = 0; j < n; j++) {
     const k = botSeq++;
-    const user = { id: `bot_${code}_${k}`, name: '🤖 ' + BOT_NAMES[k % BOT_NAMES.length], level: 1 + Math.floor(Math.random() * 12), bot: true };
+    const level = 1 + Math.floor(Math.random() * 16);
+    const owned = SKINS.filter(sk => sk.level <= level);
+    const user = { id: `bot_${code}_${k}`, name: '🤖 ' + BOT_NAMES[k % BOT_NAMES.length], level, skin: owned[Math.floor(Math.random() * owned.length)].id, bot: true };
     const sock = fakeSocket(user);
     bots.set(user.id, { sock, user, t: {} });
     attach(sock);
@@ -1094,8 +1097,9 @@ function botTick() {
 
 function connectedCount() { return all().filter(p => p.connected && !p.bot).length; }
 function destroy() { clearInterval(posTimer); clearInterval(hearTimer); clearInterval(botTimer); clearTimer(); }
+function setSkin(id, skin) { const p = get(id); if (p) { p.skin = skin; broadcastState(); } }
 function setDev(owner, opts) { game.dev = { owner, opts, launched: false }; }
-return { code, attach, destroy, connectedCount, setDev, get lastActive() { return lastActive; }, get game() { return game; } };
+return { code, attach, destroy, connectedCount, setDev, setSkin, get lastActive() { return lastActive; }, get game() { return game; } };
 } // ------------------------------------------------------- fin du salon
 
 // connexion : créer un salon ou en rejoindre un avec son code
@@ -1146,6 +1150,16 @@ io.on('connection', socket => {
     if (!user) return { error: 'Session expirée, reconnectez-vous.' };
     return signedIn({ user });
   })));
+  // skins : liste et choix (vérifié selon le niveau)
+  socket.on('skins', (x, ack) => typeof ack === 'function' && ack({ skins: SKINS }));
+  socket.on('set-skin', (skin, ack) => reply(ack, (async () => {
+    if (!socket.data.user) throw new Error('Connectez-vous d\'abord.');
+    const user = await accounts.setSkin(socket.data.user.id, String(skin || ''));
+    socket.data.user = { ...socket.data.user, skin: user.skin };
+    const room = socket.data.room && rooms.get(socket.data.room);
+    if (room) room.setSkin(user.id, user.skin); // en jeu : visible tout de suite
+    return { user };
+  })()));
   socket.on('logout', (token, ack) => reply(ack, accounts.logout(token).then(() => { socket.data.user = null; return { ok: true }; })));
 
   socket.emit('roles-info', ROLE_INFO);

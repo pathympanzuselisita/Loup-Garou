@@ -251,3 +251,15 @@ body.touch #modal .box button, body.touch #devModal button { padding: 12px 14px;
   padding: 5px 10px; border-radius: 8px; pointer-events: none; z-index: 5; }
 body.gamepad #gpHint { display: block; }
 body.gamepad #camHint { display: none; }
+
+/* ---- skins */
+.skin-sub { color: #aab; font-size: 13px; margin: 0 0 12px; }
+.skin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.skin { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); color: inherit; cursor: pointer; }
+.skin:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+.skin.on { border-color: #e0b34a; background: rgba(224,179,74,.15); }
+.skin.locked { opacity: .45; cursor: not-allowed; }
+.skin-ic { font-size: 28px; line-height: 1.1; }
+.skin-nm { font-size: 12px; text-align: center; }
+.skin-lv { font-size: 11px; color: #aab; }
+.skin.on .skin-lv { color: #e0b34a; }

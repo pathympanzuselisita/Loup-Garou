@@ -524,6 +524,60 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     chars.set(e.id, c);
     return c;
   }
+  // ------------------------------------------------ skins (accessoires)
+  const SKM = c => new THREE.MeshStandardMaterial({ color: c, roughness: .7 });
+  function buildSkin(id) {
+    const g = new THREE.Group();
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = true; g.add(m); return m; };
+    if (id === 'paille') { // chapeau de paille
+      const m = SKM('#d9b45a');
+      add(new THREE.CylinderGeometry(.62, .62, .04, 24), m, 0, 2.04, 0);
+      add(new THREE.CylinderGeometry(.26, .32, .26, 20), m, 0, 2.18, 0);
+      add(new THREE.CylinderGeometry(.325, .325, .06, 20), SKM('#8b2f2f'), 0, 2.09, 0);
+    } else if (id === 'bucheron') { // bonnet + écharpe
+      const red = SKM('#b8322e');
+      add(new THREE.SphereGeometry(.37, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), red, 0, 1.86, 0);
+      add(new THREE.CylinderGeometry(.38, .38, .1, 20), SKM('#e8e0cc'), 0, 1.88, 0);
+      add(new THREE.SphereGeometry(.09, 10, 8), SKM('#f4f1ea'), 0, 2.25, 0);
+      add(new THREE.TorusGeometry(.33, .08, 8, 20), red, 0, 1.42, 0, Math.PI / 2);
+      add(new THREE.BoxGeometry(.14, .4, .05), red, .18, 1.2, .33, 0, 0, .15);
+    } else if (id === 'capuche') { // cape à capuche
+      const m = new THREE.MeshStandardMaterial({ color: '#2f4a2f', roughness: .9, side: THREE.DoubleSide });
+      add(new THREE.CylinderGeometry(.47, .72, 1.25, 20, 1, true, Math.PI * .55, Math.PI * .9), m, 0, .95, 0);
+      add(new THREE.SphereGeometry(.42, 18, 12, Math.PI * .8, Math.PI * 1.4, 0, Math.PI * .62), m, 0, 1.78, -.02); // ouverte devant (+Z)
+    } else if (id === 'plume') { // chapeau à plume
+      const brown = SKM('#6b4a2b');
+      add(new THREE.CylinderGeometry(.5, .5, .04, 24), brown, 0, 2.03, 0);
+      add(new THREE.CylinderGeometry(.27, .3, .3, 20), brown, 0, 2.2, 0);
+      add(new THREE.ConeGeometry(.05, .6, 8), SKM('#c0392b'), .22, 2.4, -.12, -.5, 0, -.5);
+    } else if (id === 'fleurs') { // couronne de fleurs
+      add(new THREE.TorusGeometry(.3, .045, 8, 24), SKM('#3f7d3a'), 0, 2.02, 0, Math.PI / 2);
+      const cols = ['#e84a5f', '#ffd166', '#f4f1ea', '#c77dff', '#ff8c42', '#4cc9f0'];
+      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; add(new THREE.SphereGeometry(.08, 10, 8), SKM(cols[k % cols.length]), Math.cos(a) * .3, 2.05, Math.sin(a) * .3); }
+    } else if (id === 'noble') { // haut-de-forme + monocle
+      const black = SKM('#151515');
+      add(new THREE.CylinderGeometry(.46, .46, .03, 24), black, 0, 2.03, 0);
+      add(new THREE.CylinderGeometry(.27, .27, .55, 20), black, 0, 2.31, 0);
+      add(new THREE.CylinderGeometry(.275, .275, .08, 20), SKM('#8b1d14'), 0, 2.1, 0);
+      add(new THREE.TorusGeometry(.085, .015, 8, 16), new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: .8, roughness: .3 }), .13, 1.8, .33);
+    } else if (id === 'roi') { // couronne royale
+      const gold = new THREE.MeshStandardMaterial({ color: '#e1b73a', metalness: .85, roughness: .25 });
+      add(new THREE.CylinderGeometry(.27, .29, .16, 20, 1, true), gold, 0, 2.08, 0);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; add(new THREE.ConeGeometry(.06, .16, 6), gold, Math.cos(a) * .27, 2.23, Math.sin(a) * .27); }
+      add(new THREE.SphereGeometry(.05, 10, 8), new THREE.MeshStandardMaterial({ color: '#c0392b', emissive: '#7a0000', emissiveIntensity: .6 }), 0, 2.08, .29);
+    } else if (id === 'lune') { // lune de sang : auréole et cercle rougeoyants
+      const glow = new THREE.MeshBasicMaterial({ color: '#ff3b2f', transparent: true, opacity: .85 });
+      const halo = add(new THREE.TorusGeometry(.32, .035, 8, 28), glow, 0, 2.35, 0, Math.PI / 2); halo.castShadow = false;
+      const ring = add(new THREE.RingGeometry(.7, .82, 32), new THREE.MeshBasicMaterial({ color: '#b3001b', transparent: true, opacity: .6, side: THREE.DoubleSide }), 0, .05, 0, -Math.PI / 2); ring.castShadow = false;
+      g.userData.spin = halo;
+    }
+    return g;
+  }
+  function setSkin(c, id) {
+    if (c.skinKey === id) return;
+    if (c.skinG) { c.inner.remove(c.skinG); c.skinG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    c.skinKey = id; c.skinG = buildSkin(id); c.inner.add(c.skinG);
+  }
   function setName(c, text, color, blur = 0) {
     const key = text + color + blur;
     if (c.nameKey === key) return;
@@ -551,9 +605,9 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
 
   // ------------------------------------------------------------- caméra
   // caméra à la 3e personne : librement orientable, puis elle revient d'elle-même derrière le personnage
-  const CAM_PITCH = 0.55, FOLLOW_DELAY = 700; // hauteur par défaut, délai (ms) avant de se replacer
+  const CAM_PITCH = 0.3, FOLLOW_DELAY = 700; // vue basse, presque à hauteur du personnage // hauteur par défaut, délai (ms) avant de se replacer
   let lastMe = null; // mon personnage
-  const cam = { yaw: 0.6, pitch: CAM_PITCH, dist: 12, target: new THREE.Vector3(), curPitch: CAM_PITCH, curDist: 12, manualAt: 0 };
+  const cam = { yaw: 0.6, pitch: CAM_PITCH, dist: 10, target: new THREE.Vector3(), curPitch: CAM_PITCH, curDist: 10, manualAt: 0 };
   // un doigt / la souris : tourner la caméra (ou toucher un joueur) ; deux doigts : pincer pour zoomer
   let drag = null, pinch = null;
   const pointers = new Map();
@@ -571,7 +625,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     const k = mobile ? 1.4 : 1;
     cam.yaw = drag.yaw - (e.clientX - drag.x) * 0.008 * k;
     cam.manualAt = performance.now();
-    cam.pitch = Math.max(0.3, Math.min(1.35, drag.pitch + (e.clientY - drag.y) * 0.005 * k));
+    cam.pitch = Math.max(0.12, Math.min(1.35, drag.pitch + (e.clientY - drag.y) * 0.005 * k));
   });
   const pointerEnd = e => {
     pointers.delete(e.pointerId);
@@ -699,6 +753,8 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
       c.x = e.x; c.y = e.y;
       if (moved > 0.5 && moved < 60) { c.heading = Math.atan2(dx, dy); c.walk += moved * 0.06; } // (un grand saut = téléportation, pas une marche)
       if (e.isMe) { meChar = c; lastMe = c; }
+      setSkin(c, e.anon ? 'classique' : (e.skin || 'classique')); // les silhouettes anonymes n'ont pas de skin
+      if (c.skinG && c.skinG.userData.spin) c.skinG.userData.spin.rotation.z += dt * 1.5;
       if (V.phase === 'vote' && e.alive && Math.hypot(e.x - cfg.center.x, e.y - cfg.center.y) < cfg.councilRadius + 30)
         c.heading = Math.atan2(cfg.center.x - e.x, cfg.center.y - e.y); // au conseil, tout le monde regarde le feu
       const cur = c.inner.rotation.y; let dh = c.heading - cur; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -813,6 +869,6 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   setHouses(cfg.houses || []);
   return { frame, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses, get myHeading() { return lastMe ? lastMe.heading : 0; },
     // manette : stick droit (caméra) et gâchettes (zoom)
-    rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.3, Math.min(1.35, cam.pitch + dpitch)); cam.manualAt = performance.now(); },
+    rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.12, Math.min(1.35, cam.pitch + dpitch)); cam.manualAt = performance.now(); },
     zoomBy(f) { cam.dist = Math.max(6, Math.min(80, cam.dist * f)); } };
 }

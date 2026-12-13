@@ -148,6 +148,32 @@ $('#friendsCard').addEventListener('click', e => {
 });
 $('#friendsModal').onclick = e => { if (e.target.id === 'friendsModal') closeFriends(); };
 $('#friendsBtn').onclick = openFriends;
+
+// ---------------------------------------------------------------- skins
+let skinList = null;
+function renderSkins(msg = '') {
+  const card = $('#skinsCard'), lv = account ? account.level : 1, cur = account && account.skin || 'classique';
+  card.innerHTML = `<h3>🎭 Skins</h3><p class="skin-sub">Montez de niveau pour débloquer de nouveaux accessoires. Vous êtes niveau <b>${lv}</b>.</p><div class="skin-grid"></div><p class="err skin-err" ${msg ? '' : 'hidden'}></p><button class="small" type="button" id="skinsClose">Fermer</button>`;
+  if (msg) card.querySelector('.skin-err').textContent = msg;
+  const grid = card.querySelector('.skin-grid');
+  for (const k of skinList || []) {
+    const locked = k.level > lv, b = document.createElement('button');
+    b.type = 'button'; b.className = 'skin' + (k.id === cur ? ' on' : '') + (locked ? ' locked' : '');
+    b.innerHTML = `<span class="skin-ic">${locked ? '🔒' : k.icon}</span><span class="skin-nm"></span><span class="skin-lv">${k.id === cur ? '✔ Équipé' : locked ? 'Niveau ' + k.level : 'Choisir'}</span>`;
+    b.querySelector('.skin-nm').textContent = k.name;
+    b.disabled = locked;
+    b.onclick = () => socket.emit('set-skin', k.id, r => {
+      if (r && r.user) { account = r.user; renderAccount(); renderSkins(); } else renderSkins((r && r.error) || 'Impossible de changer de skin.');
+    });
+    grid.appendChild(b);
+  }
+  $('#skinsClose').onclick = () => { $('#skinsModal').hidden = true; };
+}
+$('#skinsBtn').onclick = () => {
+  $('#skinsModal').hidden = false; renderSkins();
+  if (!skinList) socket.emit('skins', null, r => { skinList = r && r.skins || []; renderSkins(); });
+};
+$('#skinsModal').onclick = e => { if (e.target.id === 'skinsModal') $('#skinsModal').hidden = true; };
 $('#inviteBtn').onclick = openFriends;
 socket.on('pgu-invite', inv => {
   const c = $('#inviteCard');
@@ -797,7 +823,7 @@ function frame(t) {
     const b = bubbles.get(p.id);
     const rt = p.id !== myId ? roleText(p) : '';
     const mayorTag = p.id === S.mayor && p.alive ? '🎖️ ' : '';
-    entities.push({ id: p.id, name: mayorTag + (rt ? `${p.name} · ${rt}` : `${p.name} · Nv ${p.level || 1}`), color: p.color, alive: p.alive, role: S.phase === 'lobby' ? null : p.role, x: pos.x, y: pos.y,
+    entities.push({ id: p.id, name: mayorTag + (rt ? `${p.name} · ${rt}` : `${p.name} · Nv ${p.level || 1}`), color: p.color, skin: p.skin, alive: p.alive, role: S.phase === 'lobby' ? null : p.role, x: pos.x, y: pos.y,
       isMe: p.id === myId, bubble: b && b.until > now ? b.text : null,
       votes: S.phase === 'vote' || S.phase === 'mayor' ? Object.values(S.votes || {}).filter(t => t === p.id).length : 0 });
   }

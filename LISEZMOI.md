@@ -21,8 +21,27 @@ avant la fin du temps.
 Pour jouer, il faut un **compte** (pseudo + mot de passe). Les mots de passe sont stockés
 hachés (scrypt), jamais en clair. Chaque partie rapporte de l'**XP** : +20 pour avoir joué,
 +40 en cas de victoire de son camp, +10 si on est encore en vie à la fin. Il faut 100 XP pour
-passer au niveau 2, puis 50 de plus à chaque niveau. Les skins (débloqués par niveau) se
-déclarent dans `accounts.js` (liste `SKINS`).
+passer au niveau 2, puis 50 de plus à chaque niveau.
+
+### Skins
+
+Chaque niveau débloque des accessoires visibles par tous en jeu. On les choisit depuis
+l'accueil (bouton **🎭 Skins**) ; le serveur refuse un skin pas encore débloqué.
+
+| Niveau | Skin |
+|---|---|
+| 1 | 🙂 Classique |
+| 2 | 👒 Chapeau de paille |
+| 3 | 🧣 Bûcheron (bonnet + écharpe) |
+| 4 | 🧥 Cape à capuche |
+| 5 | 🪶 Chapeau à plume |
+| 6 | 🌸 Couronne de fleurs |
+| 8 | 🎩 Haut-de-forme et monocle |
+| 10 | 👑 Couronne royale |
+| 15 | 🌕 Lune de sang (auréole rougeoyante) |
+
+La liste se trouve dans `accounts.js` (`SKINS`), les modèles 3D dans `public/scene3d.js`
+(`buildSkin`). Les silhouettes anonymes (la nuit, de loin) ne montrent pas leur skin.
 
 - **En local**, les comptes sont enregistrés dans `data/accounts.json`.
 - **En ligne**, il faut une base PostgreSQL : renseigner sa connexion dans la variable
