@@ -76,6 +76,13 @@ tourner l'écran ; sur Android, le jeu passe en plein écran au premier appui). 
 protéger, huiler, rideau de la Petite Fille…), 📋 pour le panneau, 💬 pour écrire, 😀 pour les emotes,
 📞 pour le téléphone des amoureux. Mode développeur : 5 appuis rapides sur le logo de l'accueil.
 
+**Plein écran** : bouton **⛶ Jouer en plein écran** sur l'accueil et bouton **⛶** en haut de l'écran
+de jeu (🗗 pour en sortir). Sur Android et iPad, le jeu passe aussi en plein écran au premier appui.
+Sur **iPhone**, Safari n'autorise pas le plein écran pour un site : le bouton explique comment
+l'ajouter à l'écran d'accueil (Partager → « Sur l'écran d'accueil »). Lancé depuis cette icône, le
+jeu s'ouvre sans barre d'adresse, en paysage (`public/manifest.webmanifest`). Android peut aussi
+l'installer ainsi (menu ⋮ → « Ajouter à l'écran d'accueil »).
+
 ## Emotes
 
 Chaque personnage a deux **mains volantes**. Touches **1 à 5** (ou la barre en bas de l'écran) :

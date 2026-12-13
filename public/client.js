@@ -921,16 +921,43 @@ if (isTouch) {
   if (logo) logo.addEventListener('click', () => { const t = Date.now(); taps = taps.filter(x => t - x < 3000); taps.push(t); if (taps.length >= 5) { taps = []; openDev(); } });
 }
 
-// téléphone : au premier appui dans le jeu, plein écran + paysage verrouillé (Android ; sur iPhone, le message « tournez » suffit)
-if (isTouch) {
-  const goLandscape = () => {
-    const el = document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) {
-      el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {});
-    }
-  };
-  document.getElementById('game').addEventListener('pointerdown', goLandscape, { once: true });
+// ---------------------------------------------------------------- plein écran (téléphone / tablette)
+// Android, iPad : API Fullscreen (+ paysage verrouillé). iPhone : Safari ne la permet pas → on explique
+// comment installer le jeu sur l'écran d'accueil (manifest « fullscreen »), d'où il s'ouvre sans barre.
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const fsApi = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+// appli installée (écran d'accueil) ; en plein écran « API », Chrome répond aussi display-mode: fullscreen, d'où le !fsEl()
+const standalone = () => navigator.standalone === true || (!fsEl() && matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches);
+function enterFullscreen() {
+  const el = document.documentElement;
+  if (fsEl() || standalone()) return Promise.resolve(true);
+  if (!fsApi) return Promise.resolve(false);
+  const req = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen();
+  return Promise.resolve(req).then(() => {
+    try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* ignore */ }
+    return true;
+  }).catch(() => false);
 }
+function toggleFullscreen() {
+  if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (!fsApi) { $('#fsHelp').hidden = false; return; }
+  enterFullscreen();
+}
+function updateFsButtons() {
+  const on = !!fsEl(), show = isTouch && !standalone();
+  $('#fsBtn').hidden = !show; $('#fsHomeBtn').hidden = !show || on;
+  $('#fsBtn').textContent = on ? '🗗' : '⛶';
+  $('#fsBtn').title = on ? 'Quitter le plein écran' : 'Plein écran';
+}
+$('#fsBtn').onclick = toggleFullscreen;
+$('#fsHomeBtn').onclick = toggleFullscreen;
+$('#fsHelpClose').onclick = () => { $('#fsHelp').hidden = true; };
+$('#fsHelp').onclick = e => { if (e.target.id === 'fsHelp') $('#fsHelp').hidden = true; };
+document.addEventListener('fullscreenchange', updateFsButtons);
+document.addEventListener('webkitfullscreenchange', updateFsButtons);
+updateFsButtons();
+// au premier appui dans le jeu, passer en plein écran automatiquement (Android / iPad)
+if (isTouch && fsApi) document.getElementById('game').addEventListener('pointerdown', () => enterFullscreen(), { once: true });
 
 // ============================================ manette (API Gamepad, disposition standard Xbox / PlayStation)
 // Stick gauche : se déplacer · stick droit : caméra · LT / RT : zoom

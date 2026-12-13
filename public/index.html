@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#0c0b0f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Brumeval">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Le Loup de Brumeval</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
@@ -18,6 +21,7 @@
   <div class="card">
     <h1 class="logo"><img src="img/logo.webp" alt="Le Loup de Brumeval" width="640" height="640"></h1>
     <p class="sub">Loups-garous multijoueur · nuits chronométrées</p>
+    <button id="fsHomeBtn" class="small fs-home" type="button" hidden>⛶ Jouer en plein écran</button>
     <p id="inviteHint" class="invite" hidden></p>
     <!-- connexion / inscription -->
     <div id="authBox" hidden>
@@ -54,6 +58,12 @@
 </div>
 
 <!-- Amis PGU -->
+<div id="fsHelp" class="pgu-modal" hidden><div class="pgu-card">
+  <h3>⛶ Plein écran sur iPhone</h3>
+  <p class="skin-sub">Safari ne permet pas à un site de passer en plein écran. Installez le jeu sur l'écran d'accueil, il s'ouvrira alors <b>sans barre d'adresse</b> :</p>
+  <ol class="fs-steps"><li>Touchez <b>Partager</b> <span class="fs-ic">⬆️</span> en bas (ou en haut) de Safari</li><li>Choisissez <b>« Sur l'écran d'accueil »</b></li><li>Ouvrez <b>Brumeval</b> depuis l'icône du loup</li></ol>
+  <button class="small" type="button" id="fsHelpClose">Compris</button>
+</div></div>
 <div id="skinsModal" class="pgu-modal" hidden><div class="pgu-card" id="skinsCard"></div></div>
 <div id="friendsModal" class="pgu-modal" hidden><div class="pgu-card" id="friendsCard"></div></div>
 <div id="inviteCard" class="invite-card" hidden></div>
@@ -69,6 +79,7 @@
     <button id="chatBtn" title="Écrire un message">💬</button>
     <button id="roomBtn" title="Copier le lien d'invitation">🔑 Salon</button>
     <button id="inviteBtn" title="Inviter un ami PGU">👥</button>
+    <button id="fsBtn" class="fs-btn" title="Plein écran" hidden>⛶</button>
     <button id="leaveBtn" title="Quitter le salon">🚪</button>
   </div>
   <div id="rolecard" hidden></div>

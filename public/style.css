@@ -263,3 +263,11 @@ body.gamepad #camHint { display: none; }
 .skin-nm { font-size: 12px; text-align: center; }
 .skin-lv { font-size: 11px; color: #aab; }
 .skin.on .skin-lv { color: #e0b34a; }
+
+/* ---- plein écran */
+.fs-btn { display: none; }
+body.touch .fs-btn { display: inline-block; }
+body.touch .fs-btn[hidden] { display: none; }
+.fs-home { display: block; margin: 8px auto 4px; }
+.fs-steps { margin: 0 0 14px; padding-left: 22px; line-height: 1.8; font-size: 14px; }
+.fs-ic { font-size: 13px; }
