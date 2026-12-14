@@ -169,7 +169,7 @@ function canHear(listener, speaker) {
   if (listener.id === speaker.id) return false;
   if (game.phase === 'lobby' || game.phase === 'end') return true;
   const near = dist(listener, speaker) <= HEAR_RADIUS;
-  if (!speaker.alive) return !listener.alive;          // les fantômes ne parlent qu'aux fantômes
+  if (!speaker.alive) return ghostSight(listener) && !pendingDecision(speaker); // les fantômes ne parlent qu'aux fantômes
   if (!listener.alive) return near;                     // les fantômes entendent les vivants proches
   if (isNight()) {
     // téléphone des amoureux : l'autre amoureux entend partout, les passants proches de la maison aussi
@@ -235,8 +235,16 @@ function teleport(p, x, y, look = null) {
 }
 
 // ------------------------------------------------------ vue par joueur
+// un mort qui doit encore agir (chasseur qui tire, maire qui désigne son successeur) ne voit pas
+// encore les rôles comme un fantôme : sinon il choisirait sa cible en connaissant tout le monde
+function pendingDecision(p) {
+  return game.hunterQueue.includes(p.id) || (game.hunter && game.hunter.id === p.id)
+    || game.mayorQueue === p.id || (game.heir && game.heir.id === p.id);
+}
+const ghostSight = p => !p.alive && !pendingDecision(p);
 function knownRole(viewer, q) {
-  if (q.id === viewer.id || game.phase === 'end' || !viewer.alive || !q.alive) return q.role;
+  if (q.id === viewer.id || game.phase === 'end' || ghostSight(viewer)) return q.role;
+  if (!q.alive) return q.role; // les rôles des morts sont annoncés à tous
   if (isWolf(viewer) && isWolf(q)) return 'loup';
   if (viewer.seen[q.id]) return viewer.seen[q.id];
   return null;
@@ -251,7 +259,7 @@ function viewFor(p) {
       spectator: q.spectator, house: q.house, role: knownRole(p, q), level: q.level || 1, skin: q.skin || 'classique',
     })),
   };
-  const seeAll = game.phase === 'end' || !p.alive;
+  const seeAll = game.phase === 'end' || ghostSight(p);
   if (game.lovers && (seeAll || p.role === 'cupidon' || game.lovers.includes(p.id))) v.lovers = game.lovers;
   const n = game.night;
   if (isNight() && n && p.alive) {
@@ -274,8 +282,12 @@ function viewFor(p) {
   if (game.phase !== 'lobby') v.canMove = canMove(p);
   // repères visibles par certains rôles : huile (Pyromane), bouclier (Garde)
   if (p.alive && p.role === 'pyromane') v.oilHouses = game.oiled.map(id => get(id)).filter(q => q && q.alive && q.house).map(q => q.house.i);
+  // un joueur huilé le sait (au réveil) : il voit l'huile sur sa propre maison
+  else if (p.alive && game.oiled.includes(p.id) && alive().some(q => q.role === 'pyromane') && !(isNight() && game.night && game.night.oiledTonight.includes(p.id))) {
+    v.oiledMe = true; if (p.house) v.oilHouses = [p.house.i];
+  }
   if (p.alive && p.role === 'garde' && n && isNight() && n.guardTarget) v.shieldHouse = get(n.guardTarget)?.house?.i;
-  if (isNight() && n && !p.alive) { v.wolfVotes = n.wolfVotes; v.wolfVictim = n.victim; } // les fantômes suivent tout
+  if (isNight() && n && ghostSight(p)) { v.wolfVotes = n.wolfVotes; v.wolfVictim = n.victim; } // les fantômes suivent tout
   if (game.phase === 'vote' || game.phase === 'mayor') v.votes = game.votes;
   v.mayor = game.mayor;
   if (game.phase === 'heir' && game.heir) v.heirFrom = game.heir.id;
@@ -359,7 +371,7 @@ const STEP_LABEL = { cupidon: '💘 Cupidon se réveille', voyante: '🔮 La Voy
 function startNight() {
   game.day++;
   game.phase = 'night';
-  game.night = { step: null, done: {}, guardTarget: null, assassinTarget: null, oilToday: 0, burn: false,
+  game.night = { step: null, done: {}, guardTarget: null, assassinTarget: null, oilToday: 0, oiledTonight: [], burn: false,
     wolfVotes: {}, seer: null, seerDone: false, cupid: null, victim: null,
     witchSave: false, witchKill: null, witchDone: false, detect: 0, spotted: false, anon: new Map() };
   for (const p of all()) p.peek = { open: false, angle: Math.PI / 2, win: 0 };
@@ -454,6 +466,11 @@ function resolveNight() {
   for (const p of all()) p.peek = { open: false, angle: 0 };
   for (const p of alive()) { const d = doorstep(p.house); teleport(p, d.x, d.y); }
   if (n.called) sys('📞 Les amoureux se sont appelés cette nuit…', 'phase');
+  // les joueurs huilés cette nuit (et toujours en vie) le découvrent au réveil
+  for (const id of n.oiledTonight) {
+    const q = get(id);
+    if (q && q.alive && game.oiled.includes(id)) sys('🛢️ Votre maison a été arrosée d\'huile cette nuit… Le Pyromane rôde : s\'il allume son briquet, vous brûlerez !', 'warn', id);
+  }
   const text = deaths.length ? deathText(deaths) : 'Miracle : personne n\'est mort cette nuit.';
   announce(`☀️ Jour ${game.day} : le village se réveille`, text);
   sys(`☀️ Le village se réveille. ${deaths.length ? deaths.map(d => d.name + ' est mort(e)').join(', ') : 'Personne n\'est mort.'}`, 'phase');
@@ -815,7 +832,7 @@ function attach(socket, joinData) {
       return roleFinish(`🗡️ Vous vous glissez chez ${p.name}…`);
     }
     if (me.role === 'pyromane' && p.id !== me.id && !game.oiled.includes(p.id) && n.oilToday < 2) {
-      game.oiled.push(p.id); n.oilToday++;
+      game.oiled.push(p.id); n.oilToday++; n.oiledTonight.push(p.id);
       sys(`🛢️ Vous huilez la maison de ${p.name} (${n.oilToday}/2 cette nuit).`, 'seer', me.id);
       if (n.oilToday >= 2) return roleFinish('Vous avez huilé deux maisons.');
       broadcastState();

@@ -271,3 +271,6 @@ body.touch .fs-btn[hidden] { display: none; }
 .fs-home { display: block; margin: 8px auto 4px; }
 .fs-steps { margin: 0 0 14px; padding-left: 22px; line-height: 1.8; font-size: 14px; }
 .fs-ic { font-size: 13px; }
+
+/* ---- joueur huilé */
+.oilwarn { background: rgba(230, 120, 30, .16); border: 1px solid rgba(230, 120, 30, .5); border-radius: 8px; padding: 6px 9px; color: #ffcf9a; }

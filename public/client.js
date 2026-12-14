@@ -655,6 +655,7 @@ function renderPanel() {
   }
   if (isHost && ph !== 'lobby' && ph !== 'end') h += `<button class="skip" data-act="skip" style="width:100%">⏭ (Hôte) Terminer cette phase maintenant</button>`;
 
+  if (S.oiledMe && S.me.alive && ph !== 'lobby' && ph !== 'end') h = `<p class="oilwarn">🛢️ <b>Votre maison est huilée.</b> Si le Pyromane allume son briquet, vous brûlerez. Démasquez-le vite !</p>` + h;
   const key = h;
   if (key === lastPanelKey) return;
   // ne pas détruire un champ en cours d'édition
