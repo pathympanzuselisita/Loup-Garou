@@ -67,6 +67,14 @@ le jeu la détecte et affiche les bons symboles.
 | Emote 🖕 | View | Create |
 | Rideau gauche / droit (Petite Fille) | LB / RB | L1 / R1 |
 
+## Graphismes et petits ordinateurs
+
+Le réglage **🖥️ Graphismes** de l'accueil propose Auto (par défaut), Élevés, Moyens et Bas.
+En **Auto**, le jeu estime la puissance de l'ordinateur au démarrage, puis baisse lui-même la
+qualité d'un cran dès qu'il tourne à moins de 30 images/s pendant quelques secondes (un message
+le signale dans le chat). La qualité basse réduit la résolution, coupe les ombres, l'anticrénelage,
+les lumières des lanternes et le décor lointain : le jeu reste jouable sur un petit portable.
+
 ## Sur téléphone
 
 Le jeu se joue sur téléphone et tablette **en mode paysage** (en portrait, un message demande de

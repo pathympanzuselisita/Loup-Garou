@@ -5,7 +5,7 @@ services:
     name: loups-de-brumeval
     runtime: node
     plan: free
-    region: frankfurt
+    region: frankfurt   # Europe (Francfort) ; la région ne se change plus après la création du service
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /

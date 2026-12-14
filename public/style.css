@@ -274,3 +274,7 @@ body.touch .fs-btn[hidden] { display: none; }
 
 /* ---- joueur huilé */
 .oilwarn { background: rgba(230, 120, 30, .16); border: 1px solid rgba(230, 120, 30, .5); border-radius: 8px; padding: 6px 9px; color: #ffcf9a; }
+
+/* ---- graphismes */
+.gfx-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: #aab; margin: 0 0 10px; }
+.gfx-row select { flex: 1; max-width: 250px; padding: 6px 8px; border-radius: 8px; background: #1a1d27; color: #e8e6e3; border: 1px solid rgba(255,255,255,.12); font-size: 13px; }

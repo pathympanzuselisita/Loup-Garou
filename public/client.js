@@ -149,6 +149,20 @@ $('#friendsCard').addEventListener('click', e => {
 $('#friendsModal').onclick = e => { if (e.target.id === 'friendsModal') closeFriends(); };
 $('#friendsBtn').onclick = openFriends;
 
+// ---------------------------------------------------------------- graphismes
+// Auto (par défaut) : le jeu baisse lui-même la qualité s'il rame (petit ordinateur)
+const GFX_NAMES = ['Basse', 'Moyenne', 'Élevée'];
+function gfxPref() {
+  let v = 'auto'; try { v = localStorage.getItem('lg-gfx') || 'auto'; } catch (e) { /* ignore */ }
+  return v === 'auto' ? 'auto' : Math.max(0, Math.min(2, +v || 0));
+}
+$('#gfxSel').value = String(gfxPref());
+$('#gfxSel').onchange = () => {
+  const v = $('#gfxSel').value;
+  try { localStorage.setItem('lg-gfx', v); } catch (e) { /* ignore */ }
+  if (scene3d) { scene3d.autoQuality = v === 'auto'; if (v !== 'auto') scene3d.setQuality(+v); }
+};
+
 // ---------------------------------------------------------------- skins
 let skinList = null;
 function renderSkins(msg = '') {
@@ -206,7 +220,9 @@ socket.on('welcome', cfg => {
   document.title = `Salon ${roomCode} — Le Loup de Brumeval`;
   $('#login').hidden = true;
   $('#game').hidden = false;
-  if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, onPick: id => {
+  if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, quality: gfxPref(), onQuality: (lv, fps) => {
+    addLog(`🖥️ Le jeu ralentissait (${fps} images/s) : graphismes passés en qualité ${GFX_NAMES[lv].toLowerCase()} pour rester fluide.`, 'sys');
+  }, onPick: id => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
     if (S && S.phase === 'vote' && S.me.alive && id !== myId && P(id)?.alive) socket.emit('vote', id);
     if (S && S.phase === 'mayor' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // élection : on peut voter pour soi

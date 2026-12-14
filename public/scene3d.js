@@ -93,9 +93,25 @@ function disposeObj(o) {
 }
 
 // ================================================================ scène
-export function createScene(canvas, cfg, { onPick = null, mobile = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(mobile ? 1.5 : 2, window.devicePixelRatio || 1)); // téléphone : rendu plus léger
+// ------------------------------------------------- qualité graphique
+// 2 = élevée, 1 = moyenne, 0 = basse. « auto » part d'une estimation de la machine puis baisse
+// d'un cran tant que le jeu tourne à moins de ~30 images/s : le jeu reste fluide sur un petit ordinateur.
+export function weakDevice() {
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+  let gpu = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+    gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+  } catch (e) { /* ignore */ }
+  const softGpu = /swiftshader|llvmpipe|software|microsoft basic/i.test(gpu);
+  const lowGpu = /intel.*(hd|uhd)\s*graphics(\s*[2-6]\d\d\b|\s*$)|gma|mali-[46]|adreno.*[3-5]\d\d/i.test(gpu);
+  return { soft: softGpu, weak: softGpu || lowGpu || cores <= 2 || mem <= 2, gpu };
+}
+
+export function createScene(canvas, cfg, { onPick = null, mobile = false, quality = 'auto', onQuality = null } = {}) {
+  const hw = weakDevice();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !hw.weak && quality !== 0, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -441,8 +457,8 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   // doigts : [pouce, index, majeur, annulaire, auriculaire] — 1 = tendu, 0 = replié
   const POSES = {
     idle:   { f: [.7, .5, .5, .5, .5] },
-    up:     { f: [1, 0, 0, 0, 0], pos: [.75, 1.7, .3], rot: [0, 0, Math.PI / 2] },     // pouce vers le haut
-    down:   { f: [1, 0, 0, 0, 0], pos: [.75, 1.35, .3], rot: [0, 0, -Math.PI / 2] },   // pouce vers le bas
+    up:     { f: [1, 0, 0, 0, 0], pos: [.75, 1.7, .3], rot: [0, 0, -Math.PI / 2] },    // pouce vers le haut
+    down:   { f: [1, 0, 0, 0, 0], pos: [.75, 1.35, .3], rot: [0, 0, Math.PI / 2] },    // pouce vers le bas
     point:  { f: [0, 1, 0, 0, 0], pos: [.7, 1.5, .5], rot: [0, -.7, -Math.PI / 2] },  // pointer du doigt (vers l'avant et le côté)
     middle: { f: [0, 0, 1, 0, 0], pos: [.7, 2.0, .25], rot: [0, Math.PI, 0] },         // doigt d'honneur
     maybe:  { f: [1, 1, 1, 1, 1], pos: [.72, 1.5, .4], rot: [Math.PI / 2, 0, 0] },     // « bof / peut-être »
@@ -454,11 +470,12 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     m(HG.palm, 0, 0, 0, hand);
     const cuff = m(HG.cuff, 0, -.14, 0, hand);
     const fingers = [];
-    const th = new THREE.Group(); th.position.set(side * .12, -.03, .02); hand.add(th);
-    const tm = m(HG.thumb, side * .07, 0, 0, th); tm.rotation.z = -side * Math.PI / 2;
+    // vraie main gauche / droite : paume vers +Z local, doigts vers +Y, pouce côté -side
+    const th = new THREE.Group(); th.position.set(-side * .12, -.03, .02); hand.add(th);
+    const tm = m(HG.thumb, -side * .07, 0, 0, th); tm.rotation.z = side * Math.PI / 2;
     fingers.push(th);
     [-.085, -.028, .028, .085].forEach((x, k) => {
-      const pv = new THREE.Group(); pv.position.set(side * -x, .11, 0); hand.add(pv);
+      const pv = new THREE.Group(); pv.position.set(side * x, .11, 0); hand.add(pv); // de l'index (côté pouce) à l'auriculaire
       m(HG.finger, 0, .085 + (k === 1 ? .015 : 0), 0, pv);
       fingers.push(pv);
     });
@@ -468,8 +485,8 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     const k = Math.min(1, dt * 14);
     H.fingers.forEach((pv, j) => {
       if (j === 0) { // pouce : se replie devant la paume
-        pv.rotation.y += ((1 - f[0]) * -2.1 * H.side - pv.rotation.y) * k;
-        pv.position.x += (H.side * (.12 - (1 - f[0]) * .07) - pv.position.x) * k;
+        pv.rotation.y += ((1 - f[0]) * 2.1 * H.side - pv.rotation.y) * k;
+        pv.position.x += (-H.side * (.12 - (1 - f[0]) * .07) - pv.position.x) * k;
       }
       else pv.rotation.x += ((1 - f[j]) * 1.7 - pv.rotation.x) * k;
     });
@@ -492,7 +509,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
       if (active && (em.type === 'up' || em.type === 'down')) _v.y += Math.sin(t / 150) * .04;
       H.wrist.position.lerp(_v, Math.min(1, dt * 12));
       // orientation cible
-      if (active) _e.set(P.rot[0], P.rot[1], P.rot[2]); else _e.set(0, 0, Math.PI);
+      if (active) _e.set(P.rot[0], P.rot[1], P.rot[2]); else _e.set(0, -H.side * Math.PI / 2, Math.PI);
       _q.setFromEuler(_e);
       H.hand.quaternion.slerp(_q, Math.min(1, dt * 12));
       H.wrist.rotation.z = active && em.type === 'maybe' ? Math.sin(t / 110) * .45 : H.wrist.rotation.z * .8;
@@ -645,7 +662,40 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
-  window.addEventListener('resize', resize); resize();
+  window.addEventListener('resize', resize);
+
+  // ------------------------------------------------- qualité graphique
+  const Q = { level: 2, auto: quality === 'auto', frames: 0, time: 0, settle: 3, slow: 0 };
+  function setQuality(level) {
+    level = Math.max(0, Math.min(2, level | 0));
+    const dpr = window.devicePixelRatio || 1;
+    // netteté : la résolution baisse avec la qualité (c'est ce qui coûte le plus sur une petite carte graphique)
+    renderer.setPixelRatio([Math.min(dpr, .75), Math.min(dpr, mobile ? 1 : 1.25), Math.min(dpr, mobile ? 1.5 : 2)][level]);
+    const shadows = level > 0;
+    if (renderer.shadowMap.enabled !== shadows || Q.level !== level) {
+      renderer.shadowMap.enabled = shadows;
+      renderer.shadowMap.type = level === 2 ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      const size = level === 2 && !mobile ? 2048 : 1024;
+      if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+      scene.traverse(o => { const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach(x => { x.needsUpdate = true; }); });
+    }
+    // en qualité basse, on ne dessine pas le lointain (caché dans le brouillard)
+    camera.far = level === 0 ? 120 : 400; camera.updateProjectionMatrix();
+    Q.level = level; Q.frames = 0; Q.time = 0; Q.slow = 0; Q.settle = 3;
+    resize();
+  }
+  // point de départ : réglage choisi, sinon estimation de la machine
+  setQuality(quality === 'auto' ? (hw.soft ? 0 : hw.weak || mobile ? 1 : 2) : quality);
+  // en automatique : si le jeu rame plusieurs secondes de suite, on baisse d'un cran
+  function watchFps(dt) {
+    if (!Q.auto || Q.level === 0 || document.hidden) return;
+    if (Q.settle > 0) { Q.settle -= dt; return; }
+    Q.frames++; Q.time += dt;
+    if (Q.time < 2) return;
+    const fps = Q.frames / Q.time; Q.frames = 0; Q.time = 0;
+    Q.slow = fps < 30 ? Q.slow + 1 : 0;
+    if (Q.slow >= 2) { setQuality(Q.level - 1); if (onQuality) onQuality(Q.level, Math.round(fps)); }
+  }
 
   // -------------------------------------------------- ambiance jour/nuit
   const AMB = {
@@ -666,7 +716,8 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     scene.background.copy(amb.bgC); scene.fog.color.copy(amb.bgC); scene.fog.near = amb.fogN; scene.fog.far = amb.fogF;
     hemi.intensity = amb.hemi; sun.intensity = amb.sun; sun.color.copy(amb.sunC);
     lampBulbs.forEach(b => { b.material.emissiveIntensity = amb.lamps * 2; });
-    lampLights.forEach(l => { l.intensity = amb.lamps * 25; });
+    // une lumière éteinte coûte quand même sur chaque pixel : on la retire du rendu (gros gain sur petit ordinateur)
+    lampLights.forEach(l => { l.intensity = amb.lamps * 25; l.visible = amb.lamps > .02 && Q.level > 0; });
   }
 
   // -------------------------------------------------------------- utilitaires
@@ -699,7 +750,9 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   }
 
   // ================================================================ image
+  let lastFrameAt = 0;
   function frame(dt, V) {
+    const now = performance.now(); if (lastFrameAt) watchFps(Math.min(1, (now - lastFrameAt) / 1000)); lastFrameAt = now;
     // --- ambiance
     const night = V.night;
     let mood = 'day';
@@ -787,6 +840,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     const fireOn = voting || night || V.phase === 'hunter' ? 1 : .25, tt = performance.now() / 1000;
     flames.forEach((f, i) => { const k = fireOn * (1 + Math.sin(tt * (7 + i * 3) + i) * .12); f.scale.set(k, k * (1 + Math.sin(tt * 11 + i) * .1), k); });
     fireLight.intensity = fireOn * 60 * (1 + Math.sin(tt * 13) * .1);
+    fireLight.visible = fireOn === 1 || Q.level > 0;
     for (const [id, c] of chars) if (!seen.has(id)) { scene.remove(c.g); disposeObj(c.g); chars.delete(id); }
 
     // --- anneau d'écoute
@@ -796,7 +850,8 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
     // --- lumières locales
     lantern.position.set(meW.x, 2.4, meW.z);
     lantern.intensity = night ? (V.wolf ? 6 : 14) : 0;
-    spot.intensity = 0;
+    lantern.visible = night;
+    spot.intensity = 0; spot.visible = false; ajarLight.visible = false; // inutilisées pour l'instant
     if (V.ajar && houses[V.ajar.i]) { // lueur derrière le rideau entrouvert
       const hh = houses[V.ajar.i];
       ajarLight.intensity = 0; // aucune lumière dehors : seul le rideau bouge
@@ -867,7 +922,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false } = {})
   // demi-angle horizontal du champ de la caméra (pour l'ouverture du rideau à l'écran)
   function hHalfFov() { return Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect); }
   setHouses(cfg.houses || []);
-  return { frame, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses, get myHeading() { return lastMe ? lastMe.heading : 0; },
+  return { frame, setQuality, get quality() { return Q.level; }, set autoQuality(v) { Q.auto = !!v; }, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses, get myHeading() { return lastMe ? lastMe.heading : 0; },
     // manette : stick droit (caméra) et gâchettes (zoom)
     rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.12, Math.min(1.35, cam.pitch + dpitch)); cam.manualAt = performance.now(); },
     zoomBy(f) { cam.dist = Math.max(6, Math.min(80, cam.dist * f)); } };
