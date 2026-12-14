@@ -32,14 +32,11 @@
     <!-- accueil une fois connecté -->
     <div id="homeBox" hidden>
       <div class="account">
-        <div class="acc-top"><span class="acc-name" id="accName"></span><span class="acc-lv" id="accLv"></span><button id="skinsBtn" class="small" type="button">🎭 Skins</button><button id="friendsBtn" class="small" type="button">👥 Amis PGU</button><button id="logoutBtn" class="small" type="button">Se déconnecter</button></div>
+        <div class="acc-top"><span class="acc-name" id="accName"></span><span class="acc-lv" id="accLv"></span><span class="acc-break"></span><button id="skinsBtn" class="small" type="button">🎭 Skins</button><button id="settingsBtn" class="small" type="button">⚙️ Paramètres</button><button id="friendsBtn" class="small" type="button">👥 Amis PGU</button><button id="logoutBtn" class="small" type="button">Se déconnecter</button></div>
         <div class="xpbar"><div id="accXp"></div></div>
         <div class="acc-stats" id="accStats"></div>
         <button id="deleteBtn" class="link-danger" type="button">Supprimer mon compte</button>
       </div>
-      <label class="gfx-row">🖥️ Graphismes
-        <select id="gfxSel"><option value="auto">Auto (s'adapte à l'ordinateur)</option><option value="2">Élevés</option><option value="1">Moyens</option><option value="0">Bas (petit ordinateur)</option></select>
-      </label>
       <button id="createBtn" class="primary">🏡 Créer une partie</button>
       <div class="or"><span>ou rejoindre avec un code</span></div>
       <div class="joinrow">
@@ -67,6 +64,15 @@
   <ol class="fs-steps"><li>Touchez <b>Partager</b> <span class="fs-ic">⬆️</span> en bas (ou en haut) de Safari</li><li>Choisissez <b>« Sur l'écran d'accueil »</b></li><li>Ouvrez <b>Brumeval</b> depuis l'icône du loup</li></ol>
   <button class="small" type="button" id="fsHelpClose">Compris</button>
 </div></div>
+<div id="settingsModal" class="pgu-modal" hidden><div class="pgu-card">
+  <h3>⚙️ Paramètres</h3>
+  <label class="set-row"><span>🖥️ Qualité graphique</span>
+    <select id="gfxSel"><option value="auto">Auto (s'adapte à l'ordinateur)</option><option value="2">Élevée</option><option value="1">Moyenne</option><option value="0">Basse (petit ordinateur)</option></select>
+  </label>
+  <p class="skin-sub" id="gfxNow"></p>
+  <p class="skin-sub">En <b>Auto</b>, le jeu baisse lui-même la qualité s'il devient saccadé. Choisissez <b>Basse</b> sur un petit ordinateur ou si le jeu rame.</p>
+  <button class="small" type="button" id="settingsClose">Fermer</button>
+</div></div>
 <div id="skinsModal" class="pgu-modal" hidden><div class="pgu-card" id="skinsCard"></div></div>
 <div id="friendsModal" class="pgu-modal" hidden><div class="pgu-card" id="friendsCard"></div></div>
 <div id="inviteCard" class="invite-card" hidden></div>
@@ -82,6 +88,7 @@
     <button id="chatBtn" title="Écrire un message">💬</button>
     <button id="roomBtn" title="Copier le lien d'invitation">🔑 Salon</button>
     <button id="inviteBtn" title="Inviter un ami PGU">👥</button>
+    <button id="settingsBtnGame" title="Paramètres">⚙️</button>
     <button id="fsBtn" class="fs-btn" title="Plein écran" hidden>⛶</button>
     <button id="leaveBtn" title="Quitter le salon">🚪</button>
   </div>

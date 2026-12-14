@@ -69,7 +69,8 @@ le jeu la détecte et affiche les bons symboles.
 
 ## Graphismes et petits ordinateurs
 
-Le réglage **🖥️ Graphismes** de l'accueil propose Auto (par défaut), Élevés, Moyens et Bas.
+Dans **⚙️ Paramètres** (bouton de l'accueil, ou ⚙️ en haut de l'écran pendant la partie), la
+**qualité graphique** se choisit : Auto (par défaut), Élevée, Moyenne ou Basse. Le choix est mémorisé.
 En **Auto**, le jeu estime la puissance de l'ordinateur au démarrage, puis baisse lui-même la
 qualité d'un cran dès qu'il tourne à moins de 30 images/s pendant quelques secondes (un message
 le signale dans le chat). La qualité basse réduit la résolution, coupe les ombres, l'anticrénelage,
@@ -166,7 +167,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 |---|---|
 | 🐺 Loup-Garou | Griffe chaque nuit la maison de sa victime |
 | 🧑‍🌾 Villageois | Aucun, mais vote le jour |
-| 🎖️ Maire | Élu par le village au conseil du **premier jour** (avant le vote). En cas d'égalité lors d'un vote, **sa voix compte double**. S'il meurt, **il désigne lui-même son successeur** (sinon tirage au sort) |
+| 🎖️ Maire | Élu par le village au conseil du **premier jour** : son élection est toujours le **premier vote de la journée**, même si tout le monde passe le débat. En cas d'égalité lors d'un vote, **sa voix compte double**. S'il meurt, **il désigne lui-même son successeur** (sinon tirage au sort) |
 | 🛡️ Garde | Chaque nuit, protège un joueur (E devant sa maison, lui-même compris) contre les loups, l'Assassin et le feu ; jamais la même personne deux nuits d'affilée |
 | 🗡️ Assassin | **Joue seul.** Poignarde un joueur chaque nuit (la Sorcière ne peut pas le sauver, le Garde si). Les loups ne peuvent pas le tuer ; le vote, si. Gagne s'il est le dernier survivant |
 | 🔥 Pyromane | **Joue seul.** Huile 1 ou 2 maisons par nuit ; une seule fois par partie, allume son briquet : tous les huilés brûlent à l'aube. Les joueurs huilés l'apprennent au réveil (message, tache d'huile devant leur maison, alerte dans le panneau). Gagne s'il est le dernier survivant |

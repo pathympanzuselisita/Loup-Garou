@@ -156,12 +156,21 @@ function gfxPref() {
   let v = 'auto'; try { v = localStorage.getItem('lg-gfx') || 'auto'; } catch (e) { /* ignore */ }
   return v === 'auto' ? 'auto' : Math.max(0, Math.min(2, +v || 0));
 }
+function showGfxNow() {
+  $('#gfxNow').textContent = scene3d ? `Qualité actuelle : ${GFX_NAMES[scene3d.quality].toLowerCase()}.` : '';
+}
 $('#gfxSel').value = String(gfxPref());
 $('#gfxSel').onchange = () => {
   const v = $('#gfxSel').value;
   try { localStorage.setItem('lg-gfx', v); } catch (e) { /* ignore */ }
   if (scene3d) { scene3d.autoQuality = v === 'auto'; if (v !== 'auto') scene3d.setQuality(+v); }
+  showGfxNow();
 };
+const openSettings = () => { $('#gfxSel').value = String(gfxPref()); showGfxNow(); $('#settingsModal').hidden = false; };
+$('#settingsBtn').onclick = openSettings;
+$('#settingsBtnGame').onclick = openSettings;
+$('#settingsClose').onclick = () => { $('#settingsModal').hidden = true; };
+$('#settingsModal').onclick = e => { if (e.target.id === 'settingsModal') $('#settingsModal').hidden = true; };
 
 // ---------------------------------------------------------------- skins
 let skinList = null;
@@ -637,7 +646,7 @@ function renderPanel() {
     const ready = S.ready || [];
     const nAlive = living.length;
     h += `<h4>☀️ Débat</h4><p>Déplacez-vous vers les autres pour leur parler : seuls les joueurs dans votre cercle lisent vos messages. Accusez, défendez-vous !</p>`;
-    if (S.me.alive) h += `<button data-act="ready-vote" class="${ready.includes(myId) ? 'sel' : ''}" style="width:100%">${ready.includes(myId) ? '✔ Prêt à voter' : 'Passer au vote'} (${ready.length}/${Math.floor(nAlive / 2) + 1})</button>`;
+    if (S.me.alive) h += `<button data-act="ready-vote" class="${ready.includes(myId) ? 'sel' : ''}" style="width:100%">${ready.includes(myId) ? '✔ Prêt à voter' : (S.mayor && P(S.mayor)?.alive ? 'Passer au vote' : 'Passer à l\'élection du maire')} (${ready.length}/${Math.floor(nAlive / 2) + 1})</button>`;
     else h += '<p>👻 Vous êtes mort : vous écoutez les vivants proches et parlez aux autres fantômes.</p>';
   } else if (ph === 'mayor') {
     const votes = S.votes || {};

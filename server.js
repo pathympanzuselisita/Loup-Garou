@@ -526,8 +526,13 @@ function startDay() {
   game.phase = 'day';
   game.readyVote.clear();
   sys('🗣️ Débat : déplacez-vous pour parler aux autres. Le vote suivra.', 'phase');
-  setTimer(game.settings.timers.day, () => (game.mayor && get(game.mayor)?.alive ? startVote() : startMayorVote()));
+  setTimer(game.settings.timers.day, endDebate);
   broadcastState();
+}
+// fin du débat : s'il n'y a pas de maire en vie, son élection est toujours le premier vote de la journée
+function endDebate() {
+  if (game.phase !== 'day') return;
+  return game.mayor && get(game.mayor)?.alive ? startVote() : startMayorVote();
 }
 function gatherCouncil() { for (const p of alive()) if (p.house) { const s = seatOf(p.house); teleport(p, s.x, s.y, 'circle'); } }
 function startMayorVote() {
@@ -866,7 +871,7 @@ function attach(socket, joinData) {
     if (game.phase !== 'day' || !me.alive) return;
     game.readyVote.has(me.id) ? game.readyVote.delete(me.id) : game.readyVote.add(me.id);
     const a = alive().filter(p => p.connected);
-    if ([...game.readyVote].filter(id => get(id)?.alive).length > a.length / 2) return startVote();
+    if ([...game.readyVote].filter(id => get(id)?.alive).length > a.length / 2) { clearTimer(); return endDebate(); }
     broadcastState();
   }));
   socket.on('vote', guard(t => {
