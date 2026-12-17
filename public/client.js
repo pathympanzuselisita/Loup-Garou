@@ -354,7 +354,7 @@ socket.on('welcome', cfg => {
     addLog(`🖥️ Le jeu ralentissait (${fps} images/s) : graphismes passés en qualité ${GFX_NAMES[lv].toLowerCase()} pour rester fluide.`, 'sys');
   }, onPick: id => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
-    if (S && S.phase === 'vote' && S.me.alive && id !== myId && P(id)?.alive) socket.emit('vote', id);
+    if (S && S.phase === 'vote' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // on peut voter contre soi-même
     if (S && S.phase === 'mayor' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // élection : on peut voter pour soi
     if (S && S.phase === 'heir' && S.heirFrom === myId && P(id)?.alive) socket.emit('mayor-heir', id);
   } });
@@ -462,7 +462,7 @@ function openDev() {
   if (!devOk) setTimeout(() => $('#devCode').focus(), 50);
   if (CFG_ROLES && !$('#devRole').options[1]) {
     for (const [k, r] of Object.entries(CFG_ROLES)) if (k !== 'spectateur') $('#devRole').add(new Option(`${r.icon} ${r.name}`, k));
-    $('#devRoles').innerHTML = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'].map(k =>
+    $('#devRoles').innerHTML = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane', 'ange'].map(k =>
       `<label><input type="checkbox" data-devrole="${k}" checked> ${CFG_ROLES[k].icon} ${CFG_ROLES[k].name}</label>`).join('');
   }
 }
@@ -682,6 +682,8 @@ function renderAll() {
 }
 $('#rolecard').onclick = () => $('#rolecard').classList.toggle('small');
 
+const voteWarn = mine => (mine === 'none' ? '<p>🚫 Vous ne votez pas.</p>' : mine ? '' : '<p class="warn">⚠ Vous n\'avez pas voté.</p>');
+const noVoteBtn = mine => `<button data-act="vote-none" class="${mine === 'none' ? 'sel' : ''}" style="width:100%;margin-top:6px">🚫 Pas de vote</button>`;
 function targetBtns(list, act, opts = {}) {
   if (!list.length) return '<p>Aucune cible possible.</p>';
   return `<div class="targets">${list.map(p => `<button data-act="${act}" data-id="${p.id}" class="${opts.sel && opts.sel(p) ? 'sel' : ''}" ${opts.disabled && opts.disabled(p) ? 'disabled' : ''}>
@@ -712,7 +714,7 @@ function renderPanel() {
         <option value="0" ${st.wolves === 0 ? 'selected' : ''}>Auto (${autoW})</option>
         ${[1, 2, 3, 4, 5, 6].map(k => `<option value="${k}" ${st.wolves === k ? 'selected' : ''}>${k}</option>`).join('')}
       </select></div>
-      ${['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'].map(rk => `<div class="row"><label>${R(rk).icon} ${R(rk).name}</label>
+      ${['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane', 'ange'].map(rk => `<div class="row"><label>${R(rk).icon} ${R(rk).name}</label>
         <input type="checkbox" data-role="${rk}" ${st.roles[rk] ? 'checked' : ''}></div>`).join('')}
       <p><b>Chronos (secondes)</b></p>
       ${[['night', 'Tour de chaque rôle (nuit)'], ['witch', 'Sorcière'], ['day', 'Débat'], ['vote', 'Vote / élection'], ['hunter', 'Chasseur / successeur']].map(([k, l]) =>
@@ -773,8 +775,8 @@ function renderPanel() {
     const votes = S.votes || {};
     const mine = votes[myId];
     const count = id => Object.values(votes).filter(t => t === id).length;
-    h += `<h4>🎖️ Élection du maire</h4><p>Le village choisit son maire. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter pour lui — vous pouvez voter pour vous. En cas d'égalité lors des votes, la voix du maire comptera double.</p>`;
-    if (S.me.alive) h += `${mine ? '' : '<p class="warn">⚠ Vous n\'avez pas voté.</p>'}${targetBtns(living, 'vote', { sel: p => mine === p.id, extra: p => count(p.id) ? `${count(p.id)} 🎖️` : '' })}`;
+    h += `<h4>🎖️ Élection du maire</h4><p>Le village choisit son maire. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter pour lui — vous pouvez voter pour vous, ou ne pas voter. En cas d'égalité lors des votes, la voix du maire comptera double.</p>`;
+    if (S.me.alive) h += `${voteWarn(mine)}${targetBtns(living, 'vote', { sel: p => mine === p.id, extra: p => count(p.id) ? `${count(p.id)} 🎖️` : '' })}${noVoteBtn(mine)}`;
   } else if (ph === 'heir') {
     const from = P(S.heirFrom);
     if (S.heirFrom === myId) h += `<h4>🎖️ Désignez votre successeur</h4><p class="warn">Vous étiez le maire. Choisissez vite qui portera l'écharpe après vous (sinon, tirage au sort).</p>${targetBtns(living, 'mayor-heir')}`;
@@ -784,12 +786,15 @@ function renderPanel() {
     const mine = votes[myId];
     const count = id => Object.values(votes).filter(t => t === id).length;
     const voters = id => Object.entries(votes).filter(([, t]) => t === id).map(([v]) => P(v)?.name).filter(Boolean).join(', ');
-    h += `<h4>🗳️ Conseil du village</h4><p>Tout le village est réuni en cercle autour du feu : chacun entend tout le monde. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter contre lui.</p>
+    h += `<h4>🗳️ Conseil du village</h4><p>Tout le village est réuni en cercle autour du feu : chacun entend tout le monde. <b>Cliquez sur un joueur</b> (ou sur la liste) pour voter contre lui — même contre vous-même — ou choisissez « Pas de vote ».</p>
       ${S.mayor && P(S.mayor)?.alive ? `<p>🎖️ Maire : <b>${esc(P(S.mayor).name)}</b> — en cas d'égalité, sa voix compte double.</p>` : ''}`;
-    if (S.me.alive) h += `${mine ? '' : '<p class="warn">⚠ Vous n\'avez pas voté.</p>'}${targetBtns(others, 'vote', { sel: p => mine === p.id, extra: p => count(p.id) ? `${count(p.id)} 🗳️` : '' })}`;
+    if (S.me.alive) h += `${voteWarn(mine)}${targetBtns(living, 'vote', { sel: p => mine === p.id, extra: p => count(p.id) ? `${count(p.id)} 🗳️` : '' })}${noVoteBtn(mine)}`;
+    const abst = Object.entries(votes).filter(([, t]) => t === 'none').map(([v]) => P(v)?.name).filter(Boolean);
+    if (abst.length) h += `<div style="margin-top:6px;font-size:12px">🚫 Pas de vote : ${esc(abst.join(', '))}</div>`;
     h += `<div style="margin-top:8px;font-size:12px">${living.filter(p => count(p.id)).map(p => `<div><b>${esc(p.name)}</b> ← ${esc(voters(p.id))}</div>`).join('')}</div>`;
   } else if (ph === 'end') {
-    const W = { village: '🏡 Victoire du village !', loups: '🐺 Victoire des loups-garous !', amoureux: '💘 Victoire des amoureux !', personne: '☠️ Aucun survivant' };
+    const W = { village: '🏡 Victoire du village !', loups: '🐺 Victoire des loups-garous !', amoureux: '💘 Victoire des amoureux !', personne: '☠️ Aucun survivant',
+      assassin: '🗡️ Victoire de l\'Assassin !', pyromane: '🔥 Victoire du Pyromane !', ange: '😇 Victoire de l\'Ange !' };
     h += `<h4>${W[S.winner] || 'Fin'}</h4><p>Tous les rôles sont révélés dans la liste.</p>`;
     if (isHost) h += `<button class="primary" data-act="restart" style="width:100%">🔁 Retour à la salle d'attente</button>`;
   }
@@ -861,6 +866,7 @@ $('#panelBody').addEventListener('click', e => {
   if (!b || b.disabled) return;
   const id = b.dataset.id, act = b.dataset.act;
   switch (act) {
+    case 'vote-none': socket.emit('vote', 'none'); break;
     case 'peek0': openCurtain(0); break;
     case 'peek1': openCurtain(1); break;
     case 'peekclose': closeCurtain(); break;

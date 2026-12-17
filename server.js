@@ -67,10 +67,12 @@ const ROLE_INFO = {
                 desc: "Vous jouez seul. Chaque nuit, sortez et allez poignarder l'habitant d'une maison (touche E). La Sorcière ne peut pas sauver vos victimes, mais le Garde peut les protéger. Les loups-garous ne peuvent pas vous tuer ; le village, lui, peut vous éliminer au vote. Vous gagnez si vous êtes le dernier survivant." },
   pyromane:   { name: 'Pyromane', team: 'solo', icon: '🔥',
                 desc: "Vous jouez seul. Chaque nuit, sortez et huilez la maison d'un ou deux joueurs (touche E). Quand vous le voulez, allumez votre briquet : toutes les personnes huilées encore en vie brûlent à l'aube. Vous ne pouvez allumer le briquet qu'une seule fois par partie. Vous gagnez si vous êtes le dernier survivant." },
+  ange:       { name: 'Ange', team: 'village', icon: '😇',
+                desc: "Votre but : vous faire éliminer au PREMIER vote du village. Si vous y arrivez, vous gagnez seul et la partie s'arrête ! Sinon, après ce premier vote, vous devenez un simple Villageois et jouez avec le village." },
   spectateur: { name: 'Spectateur', team: '-', icon: '👻',
                 desc: "Vous êtes arrivé en cours de partie : vous regardez en fantôme." },
 };
-const SPECIAL_ROLES = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane'];
+const SPECIAL_ROLES = ['voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'assassin', 'pyromane', 'ange'];
 const SOLO_ROLES = ['assassin', 'pyromane'];
 const EMOTES = ['up', 'down', 'point', 'middle', 'maybe'];
 // mode développeur : code secret (variable d'environnement DEV_CODE).
@@ -349,7 +351,7 @@ function startGame(force = null) {
     p.role = roles[i]; p.alive = true; p.spectator = false; p.lover = null; p.seen = {};
   });
   Object.assign(game, { day: 0, lastGuarded: null, oiled: [], lit: false, potions: { life: true, death: true }, lovers: null,
-    votes: {}, hunterQueue: [], hunter: null, winner: null, mayor: null, heir: null, mayorQueue: null });
+    votes: {}, hunterQueue: [], hunter: null, winner: null, mayor: null, heir: null, mayorQueue: null, voteRound: 0, angel: null });
   game.readyVote.clear();
   for (const p of players) {
     const r = ROLE_INFO[p.role];
@@ -573,17 +575,25 @@ function startVote() {
 }
 function resolveVote() {
   const tally = {};
-  for (const [v, t] of Object.entries(game.votes)) { const vp = get(v); if (vp && vp.alive && t) tally[t] = (tally[t] || 0) + 1; }
+  for (const [v, t] of Object.entries(game.votes)) { const vp = get(v); if (vp && vp.alive && t && t !== 'none' && get(t)) tally[t] = (tally[t] || 0) + 1; }
   let max = Math.max(0, ...Object.values(tally));
   let top = Object.keys(tally).filter(t => tally[t] === max);
   let mayorNote = '';
   // égalité : la voix du maire compte double
-  const mv = game.mayor && get(game.mayor)?.alive ? game.votes[game.mayor] : null;
+  const mv = game.mayor && get(game.mayor)?.alive && game.votes[game.mayor] !== 'none' ? game.votes[game.mayor] : null;
   if (top.length > 1 && mv && top.includes(mv)) {
     tally[mv]++; max = tally[mv]; top = [mv];
     mayorNote = `\n🎖️ Égalité départagée par la voix du maire (${get(game.mayor).name}), qui compte double.`;
   }
   const deaths = [];
+  const firstVote = !game.voteRound; game.voteRound = (game.voteRound || 0) + 1;
+  // l'Ange éliminé au premier vote gagne seul
+  if (firstVote && max > 0 && top.length === 1 && get(top[0])?.role === 'ange') {
+    const a = get(top[0]);
+    kill(a.id, 'vote', deaths);
+    sys(`😇 ${a.name} était l'Ange : éliminé(e) au premier vote, il/elle gagne la partie !`, 'phase');
+    return endGame('ange', a.id);
+  }
   if (max === 0) announce('🗳️ Résultat du vote', 'Personne n\'a voté. Personne n\'est éliminé.');
   else if (top.length > 1) announce('🗳️ Résultat du vote', `Égalité entre ${top.map(t => get(t).name).join(' et ')}. Personne n'est éliminé.`);
   else {
@@ -591,6 +601,11 @@ function resolveVote() {
     announce('🗳️ Résultat du vote', `${get(top[0]).name} est éliminé(e) avec ${max} voix.${mayorNote}\n\n${deathText(deaths)}`);
   }
   sys(deaths.length ? `🗳️ ${deaths.map(d => `${d.name} (${roleName(d.role)})`).join(', ')} quitte(nt) la partie.` : '🗳️ Personne n\'est éliminé.', 'phase');
+  // l'Ange qui a survécu au premier vote devient un simple villageois
+  if (firstVote) for (const a of alive().filter(p => p.role === 'ange')) {
+    a.role = 'villageois';
+    sys('😇 Le premier vote est passé sans vous éliminer : vous devenez un simple Villageois. Aidez le village à trouver les loups !', 'seer', a.id);
+  }
   game.phase = 'day';
   afterDeaths(startNight);
 }
@@ -608,13 +623,15 @@ function checkWin() {
   endGame(winner);
   return true;
 }
-function endGame(winner) {
+function endGame(winner, angelId = null) {
   clearTimer();
   game.phase = 'end';
   game.winner = winner;
+  game.angel = angelId;
   const T = { village: '🏡 Le village a gagné !', loups: '🐺 Les loups-garous ont gagné !',
     amoureux: '💘 Les amoureux ont gagné !', personne: '☠️ Tout le monde est mort…',
-    assassin: '🗡️ L\'Assassin a gagné seul !', pyromane: '🔥 Le Pyromane a gagné seul !' };
+    assassin: '🗡️ L\'Assassin a gagné seul !', pyromane: '🔥 Le Pyromane a gagné seul !',
+    ange: '😇 L\'Ange a gagné seul : éliminé dès le premier vote !' };
   const recap = all().filter(p => p.role && !p.spectator).map(p => `${p.alive ? '✅' : '💀'} ${p.name} : ${roleName(p.role)}`).join('\n');
   announce(T[winner], recap);
   sys(T[winner], 'phase');
@@ -624,6 +641,7 @@ function endGame(winner) {
     if (!p.role || p.spectator || p.bot || game.dev) continue;
     const won = winner === 'village' ? ROLE_INFO[p.role].team === 'village'
       : winner === 'loups' ? isWolf(p) : winner === 'amoureux' ? !!(game.lovers && game.lovers.includes(p.id))
+      : winner === 'ange' ? p.id === game.angel
       : SOLO_ROLES.includes(winner) ? p.role === winner : false;
     accounts.reward(p.id, { won, survived: p.alive }).then(r => {
       if (!r) return;
@@ -883,9 +901,12 @@ function attach(socket, joinData) {
   }));
   socket.on('vote', guard(t => {
     if ((game.phase !== 'vote' && game.phase !== 'mayor') || !me.alive) return;
-    const p = aliveTarget(t);
-    if (!p || (game.phase === 'vote' && p.id === me.id)) return;
-    game.votes[me.id] = p.id;
+    if (t === 'none') game.votes[me.id] = 'none'; // « pas de vote » : on s'abstient
+    else {
+      const p = aliveTarget(t); // on peut voter pour soi-même
+      if (!p) return;
+      game.votes[me.id] = p.id;
+    }
     broadcastState();
     const a = alive().filter(p => p.connected);
     if (a.every(p => game.votes[p.id])) setTimer(3, game.phase === 'mayor' ? resolveMayorVote : resolveVote);

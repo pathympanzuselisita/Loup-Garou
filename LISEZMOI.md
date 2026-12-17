@@ -186,7 +186,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
   retirer des bots, puis vous lancez la partie.
 - **Vote — le conseil du village** : tous les vivants sont réunis en cercle autour du feu, au centre
   de la place, et **ne peuvent pas quitter le cercle** jusqu'à la fin du vote. Tout le cercle
-  s'entend. On vote en **cliquant sur un joueur** (ou dans la liste) ; le nombre de voix s'affiche
+  s'entend. On vote en **cliquant sur un joueur** (ou dans la liste) — on peut **voter contre soi-même**, ou cliquer **🚫 Pas de vote** pour s'abstenir ; le nombre de voix s'affiche
   au-dessus des têtes. En cas d'égalité, personne n'est éliminé.
 - **Morts** : deviennent des fantômes, voient tous les rôles, entendent les vivants proches
   et n'écrivent qu'aux autres fantômes (chat des morts ; plus de micro).
@@ -199,6 +199,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 | 🛡️ Garde | Chaque nuit, protège un joueur (E devant sa maison, lui-même compris) contre les loups, l'Assassin et le feu ; jamais la même personne deux nuits d'affilée |
 | 🗡️ Assassin | **Joue seul.** Poignarde un joueur chaque nuit (la Sorcière ne peut pas le sauver, le Garde si). Les loups ne peuvent pas le tuer ; le vote, si. Gagne s'il est le dernier survivant |
 | 🔥 Pyromane | **Joue seul.** Huile 1 ou 2 maisons par nuit ; une seule fois par partie, allume son briquet : tous les huilés brûlent à l'aube. Les joueurs huilés l'apprennent au réveil (message, tache d'huile devant leur maison, alerte dans le panneau). Gagne s'il est le dernier survivant |
+| 😇 Ange | Doit se faire **éliminer au premier vote** du village : il gagne alors **seul** et la partie s'arrête. S'il survit à ce premier vote (ou si personne n'est éliminé), il devient un **simple Villageois** |
 | 🔮 Voyante | La nuit, sort de chez elle et ouvre la boîte aux lettres d'une maison (E) pour lire le rôle de l'habitant, puis rentre dormir. Les rôles découverts restent affichés pour elle |
 | 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) — si c'est sa propre maison, elle est prévenue et peut se sauver sans sortir : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
 | 🏹 Chasseur | En mourant, abat un joueur. Il tire à l'aveugle : tant qu'il n'a pas tiré, il ne voit pas les rôles comme un fantôme (pareil pour le maire qui désigne son successeur) |
