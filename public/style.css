@@ -291,3 +291,10 @@ body.touch #voiceBtn { padding: 6px 8px; font-size: 12px; }
 .mic-meter { flex: 1; height: 10px; border-radius: 6px; background: #1a1d27; border: 1px solid rgba(255,255,255,.12); overflow: hidden; }
 .mic-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4caf50, #c6e94a); transition: width .08s; }
 .mic-row button { margin: 0; }
+
+.set-row input[type=range], .vol-row input[type=range] { flex: 1; max-width: 220px; accent-color: #4caf50; }
+.vol-pct, .vol-row b { min-width: 48px; text-align: right; font-size: 13px; font-weight: 600; }
+#volPlayers { max-height: 180px; overflow-y: auto; margin: 4px 0; }
+.vol-row { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; }
+.vol-name { flex: 0 1 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vol-row button { margin: 0; padding: 2px 8px; }

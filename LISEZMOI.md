@@ -82,6 +82,8 @@ parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro deman
 **Choisir son micro** : ⚙️ **Paramètres** (accueil ou en jeu) → menu **🎙️ Micro**. Le bouton
 **🎤 Tester** fait bouger une barre quand on parle. Le choix est retenu, et en pleine partie le
 nouveau micro remplace l'ancien sans couper l'appel (s'il est débranché, retour au micro par défaut).
+Dans les mêmes Paramètres : **🔊 Volume des voix** (général, de 0 à 200 %) et, en partie, un
+réglage **par joueur** (curseur + bouton 🔊/🔇 pour le couper), retenu d'une partie à l'autre.
 
 Entre certains réseaux (4G, box très fermées, écoles), la connexion directe est impossible : il faut
 un **relais TURN**, par exemple l'offre gratuite de Metered (https://www.metered.ca/stun-turn).

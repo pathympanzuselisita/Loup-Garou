@@ -232,7 +232,51 @@ function micMeter() {
   requestAnimationFrame(micMeter);
 }
 
-const openSettings = () => { $('#gfxSel').value = String(gfxPref()); showGfxNow(); fillMics(); $('#settingsModal').hidden = false; micMeter(); };
+// ---------------------------------------------------------------- volume des autres joueurs
+// volume général des voix + un réglage par joueur (retenu par nom), de 0 à 200 %
+const volPrefs = (() => { try { return JSON.parse(localStorage.getItem('lg-vol')) || {}; } catch (e) { return {}; } })();
+volPrefs.all = volPrefs.all ?? 100; volPrefs.p = volPrefs.p || {};
+const saveVol = () => { try { localStorage.setItem('lg-vol', JSON.stringify(volPrefs)); } catch (e) { /* ignore */ } };
+const peerName = id => (P(id) || {}).name || '';
+function volFactor(id) {
+  const n = peerName(id), per = n && volPrefs.p[n] != null ? volPrefs.p[n] : 100;
+  return (volPrefs.all / 100) * (per / 100);
+}
+$('#volAll').oninput = () => {
+  volPrefs.all = +$('#volAll').value; $('#volAllLbl').textContent = `${volPrefs.all} %`;
+  saveVol(); routeVoice();
+};
+let volListKey = '';
+function fillVolPlayers(force) {
+  const ids = [...voice.peers.keys()].filter(peerName);
+  const key = ids.map(peerName).join('|');
+  if (!force && key === volListKey) return;
+  volListKey = key;
+  $('#volNote').textContent = ids.length ? 'Réglez chaque joueur (0 % = vous ne l\'entendez plus).'
+    : voice.on ? 'Aucun autre joueur n\'a activé son micro pour l\'instant.'
+    : 'Activez 🎙️ Micro en jeu : les joueurs qui parlent apparaîtront ici pour régler leur volume un par un.';
+  $('#volPlayers').innerHTML = ids.map(id => {
+    const n = peerName(id), v = volPrefs.p[n] ?? 100;
+    return `<div class="vol-row" data-n="${esc(n)}"><span class="vol-name">${esc(n)}</span>
+      <input type="range" min="0" max="200" step="5" value="${v}"><b>${v} %</b>
+      <button class="small" type="button" title="Couper / remettre">${v ? '🔊' : '🔇'}</button></div>`;
+  }).join('');
+  for (const row of $('#volPlayers').children) {
+    const n = row.dataset.n, r = row.querySelector('input'), lbl = row.querySelector('b'), b = row.querySelector('button');
+    const set = v => {
+      if (v === 100) delete volPrefs.p[n]; else volPrefs.p[n] = v;
+      r.value = v; lbl.textContent = `${v} %`; b.textContent = v ? '🔊' : '🔇';
+      saveVol(); routeVoice();
+    };
+    r.oninput = () => set(+r.value);
+    b.onclick = () => { if (+r.value) { row.dataset.prev = r.value; set(0); } else set(+row.dataset.prev || 100); };
+  }
+}
+setInterval(() => { if (!$('#settingsModal').hidden) fillVolPlayers(); }, 1000);
+
+const openSettings = () => { $('#gfxSel').value = String(gfxPref()); showGfxNow(); fillMics();
+  $('#volAll').value = volPrefs.all; $('#volAllLbl').textContent = `${volPrefs.all} %`; fillVolPlayers(true);
+  $('#settingsModal').hidden = false; micMeter(); };
 const closeSettings = () => { $('#settingsModal').hidden = true; stopMicTest(); };
 $('#settingsBtn').onclick = openSettings;
 $('#settingsBtnGame').onclick = openSettings;
@@ -1130,9 +1174,9 @@ function routeVoice() {
   for (const [id, peer] of voice.peers) {
     const t = voice.track && !voice.muted && voice.out.has(id) ? mine : null;
     if (peer.sender && peer.sending !== t) { peer.sending = t; peer.sender.replaceTrack(t).catch(() => {}); }
-    const v = voice.vol[id] || 0;
+    const v = (voice.vol[id] || 0) * volFactor(id);
     peer.gain.gain.setTargetAtTime(v, voice.actx.currentTime, 0.08);
-    if (!peer.src) peer.audio.volume = v;
+    if (!peer.src) peer.audio.volume = Math.min(1, v);
   }
 }
 setInterval(routeVoice, 500);
