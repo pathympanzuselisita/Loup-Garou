@@ -78,39 +78,44 @@ function fileStore() {
 async function pgStore(url) {
   const { Pool } = require('pg');
   const pool = new Pool({ connectionString: url, max: 5 });
-  await pool.query(`CREATE TABLE IF NOT EXISTS users (
+  // DB_SCHEMA : isole les tables du jeu dans leur propre schéma (base partagée avec un autre jeu)
+  const schema = (process.env.DB_SCHEMA || '').replace(/[^a-z0-9_]/gi, '').toLowerCase();
+  if (schema) await pool.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
+  const T = n => (schema ? `${schema}.${n}` : n);
+  const USERS = T('users'), SESSIONS = T('sessions');
+  await pool.query(`CREATE TABLE IF NOT EXISTS ${USERS} (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, name_lower TEXT UNIQUE NOT NULL,
     hash TEXT NOT NULL, salt TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0,
     games INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
     skin TEXT NOT NULL DEFAULT 'classique', created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
-  await pool.query(`CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  await pool.query(`CREATE TABLE IF NOT EXISTS ${SESSIONS} (
+    token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES ${USERS}(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL)`);
-  await pool.query('DELETE FROM sessions WHERE expires_at < now()');
+  await pool.query(`DELETE FROM ${SESSIONS} WHERE expires_at < now()`);
   // Profil PGU (Pathy's Gaming Universe) relié au compte
-  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS pgu_id TEXT');
-  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS pgu_friends TEXT');
-  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS users_pgu ON users (pgu_id)');
+  await pool.query(`ALTER TABLE ${USERS} ADD COLUMN IF NOT EXISTS pgu_id TEXT`);
+  await pool.query(`ALTER TABLE ${USERS} ADD COLUMN IF NOT EXISTS pgu_friends TEXT`);
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_pgu ON ${USERS} (pgu_id)`);
   const one = async (q, v) => (await pool.query(q, v)).rows[0] || null;
   return {
-    kind: 'PostgreSQL',
-    userByName: n => one('SELECT * FROM users WHERE name_lower = $1', [n]),
-    userById: id => one('SELECT * FROM users WHERE id = $1', [id]),
-    userByPgu: pguId => one('SELECT * FROM users WHERE pgu_id = $1', [pguId]),
-    async usersByPgu(ids) { return (await pool.query('SELECT * FROM users WHERE pgu_id = ANY($1::text[])', [ids])).rows; },
+    kind: schema ? `PostgreSQL (schéma ${schema})` : 'PostgreSQL',
+    userByName: n => one(`SELECT * FROM ${USERS} WHERE name_lower = $1`, [n]),
+    userById: id => one(`SELECT * FROM ${USERS} WHERE id = $1`, [id]),
+    userByPgu: pguId => one(`SELECT * FROM ${USERS} WHERE pgu_id = $1`, [pguId]),
+    async usersByPgu(ids) { return (await pool.query(`SELECT * FROM ${USERS} WHERE pgu_id = ANY($1::text[])`, [ids])).rows; },
     async createUser(u) {
-      await pool.query('INSERT INTO users (id, name, name_lower, hash, salt, pgu_id) VALUES ($1,$2,$3,$4,$5,$6)', [u.id, u.name, u.name_lower, u.hash, u.salt, u.pgu_id || null]);
+      await pool.query(`INSERT INTO ${USERS} (id, name, name_lower, hash, salt, pgu_id) VALUES ($1,$2,$3,$4,$5,$6)`, [u.id, u.name, u.name_lower, u.hash, u.salt, u.pgu_id || null]);
       return u;
     },
-    async deleteUser(id) { await pool.query('DELETE FROM users WHERE id = $1', [id]); }, // sessions supprimées en cascade
+    async deleteUser(id) { await pool.query(`DELETE FROM ${USERS} WHERE id = $1`, [id]); }, // sessions supprimées en cascade
     async updateUser(id, f) {
       const keys = Object.keys(f).filter(k => ['xp', 'games', 'wins', 'skin', 'name', 'name_lower', 'pgu_friends'].includes(k));
       if (!keys.length) return;
-      await pool.query(`UPDATE users SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...keys.map(k => f[k])]);
+      await pool.query(`UPDATE ${USERS} SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...keys.map(k => f[k])]);
     },
-    async createSession(token, userId, expires) { await pool.query('INSERT INTO sessions VALUES ($1,$2,$3)', [token, userId, expires]); },
-    session: t => one('SELECT * FROM sessions WHERE token = $1 AND expires_at > now()', [t]),
-    async deleteSession(t) { await pool.query('DELETE FROM sessions WHERE token = $1', [t]); },
+    async createSession(token, userId, expires) { await pool.query(`INSERT INTO ${SESSIONS} VALUES ($1,$2,$3)`, [token, userId, expires]); },
+    session: t => one(`SELECT * FROM ${SESSIONS} WHERE token = $1 AND expires_at > now()`, [t]),
+    async deleteSession(t) { await pool.query(`DELETE FROM ${SESSIONS} WHERE token = $1`, [t]); },
   };
 }
 

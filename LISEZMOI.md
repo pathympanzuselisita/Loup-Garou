@@ -47,6 +47,8 @@ La liste se trouve dans `accounts.js` (`SKINS`), les modèles 3D dans `public/sc
 - **En ligne**, il faut une base PostgreSQL : renseigner sa connexion dans la variable
   d'environnement `DATABASE_URL` (par exemple une base gratuite Neon, https://neon.tech).
   Sans elle, sur Render, les comptes sont effacés à chaque redémarrage.
+  Si la base est partagée avec un autre jeu, `DB_SCHEMA=loupgarou` range les tables du
+  Loup dans leur propre schéma (aucun risque de mélanger les comptes).
 
 ## À la manette
 
