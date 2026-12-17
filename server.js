@@ -88,6 +88,15 @@ app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'th
 // tolérance plus longue : un navigateur très occupé (3D, vocal, onglet en arrière-plan)
 // ne doit pas être déconnecté pour un « ping » en retard
 const io = new Server({ maxHttpBufferSize: 2e5, pingInterval: 25000, pingTimeout: 60000 });
+// chat vocal (WebRTC, de joueur à joueur) : STUN public + relais TURN facultatif pour les réseaux fermés (4G, box…)
+// Relais Metered : renseigner TURN_USER et TURN_PASS (TURN_URL seulement pour un autre fournisseur)
+const ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const METERED_URLS = ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp',
+  'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'];
+if (process.env.TURN_USER && process.env.TURN_PASS) {
+  const urls = process.env.TURN_URL ? process.env.TURN_URL.split(',').map(u => u.trim()).filter(Boolean) : METERED_URLS;
+  ICE_SERVERS.push({ urls, username: process.env.TURN_USER.trim(), credential: process.env.TURN_PASS.trim() });
+}
 const httpServer = http.createServer(app);
 io.attach(httpServer);
 
@@ -658,15 +667,16 @@ function attach(socket, joinData) {
       const used = new Set(all().map(p => p.color));
       me = { id, name, color: COLORS.find(c => !used.has(c)) || COLORS[game.players.size % COLORS.length],
         x: CENTER.x + rnd(-120, 120), y: CENTER.y + rnd(-120, 120), alive: true, role: null,
-        house: null, lover: null, seen: {}, spectator: false, level: user.level, skin: user.skin || 'classique', bot: !!user.bot };
+        house: null, lover: null, seen: {}, spectator: false, voice: false, level: user.level, skin: user.skin || 'classique', bot: !!user.bot };
       if (game.phase !== 'lobby') { me.alive = false; me.spectator = true; me.role = 'spectateur'; }
       game.players.set(id, me);
       sys(`${name} rejoint le village.`);
     }
     me.socketId = socket.id;
     me.connected = true;
+    me.voice = false;
     if (!user.bot && (!game.hostId || !get(game.hostId)?.connected || get(game.hostId)?.bot)) game.hostId = id;
-    socket.emit('welcome', { id, room: code, roleInfo: ROLE_INFO, world: WORLD, center: CENTER, den: DEN,
+    socket.emit('welcome', { id, room: code, iceServers: ICE_SERVERS, roleInfo: ROLE_INFO, world: WORLD, center: CENTER, den: DEN,
       ring: HOUSE_RING, houses: game.houses, hearRadius: HEAR_RADIUS, councilRadius: COUNCIL_RADIUS, peek: { range: PEEK_RANGE, half: PEEK_HALF_ANGLE } });
     socket.emit('teleport', { x: me.x, y: me.y });
     broadcastState();
@@ -916,9 +926,21 @@ function attach(socket, joinData) {
     afterDeaths(next);
   }));
 
+  // --- voix : signalisation WebRTC (le son passe directement d'un joueur à l'autre)
+  socket.on('voice-join', guard(() => {
+    me.voice = true;
+    socket.emit('voice-peers', all().filter(q => q.voice && q.connected && q.id !== me.id).map(q => q.id));
+  }));
+  socket.on('voice-leave', guard(() => { me.voice = false; io.to(code).emit('voice-gone', me.id); }));
+  socket.on('rtc', guard(({ to, data } = {}) => {
+    const q = get(to);
+    if (q && q.connected && q.voice && data && typeof data === 'object') io.to(q.socketId).emit('rtc', { from: me.id, data });
+  }));
+
   socket.on('disconnect', () => {
     if (!me || me.socketId !== socket.id) return;
     me.connected = false;
+    if (me.voice) { me.voice = false; io.to(code).emit('voice-gone', me.id); }
     if (game.phase === 'lobby') { game.players.delete(me.id); sys(`${me.name} a quitté le village.`); }
     if (game.hostId === me.id) game.hostId = all().find(p => p.connected && !p.bot)?.id || null;
     lastActive = Date.now();
@@ -986,6 +1008,22 @@ const hearTimer = setInterval(() => {
   for (const p of ps) {
     if (!p.connected) continue;
     const msg = {};
+    // voix : mêmes règles que le chat écrit (canHear). out = à qui j'envoie ma voix ; vol = à quel volume j'entends chacun
+    if (p.voice) {
+      msg.out = []; msg.vol = {};
+      msg.disguise = isNight() && isWolf(p) && p.alive; // la nuit, voix de loup déformée
+      const council = game.phase === 'vote' || game.phase === 'mayor';
+      for (const q of ps) {
+        if (!q.connected || !q.voice || q.id === p.id) continue;
+        // au téléphone, seule l'autre moitié du couple entend : l'appel reste secret
+        if (canHear(q, p) && !(onPhone(p) && q.id !== p.lover)) msg.out.push(q.id);
+        if (canHear(p, q) && !(onPhone(q) && p.id !== q.lover)) {
+          const full = game.phase === 'lobby' || game.phase === 'end' || council || (!p.alive && !q.alive) || (onPhone(q) && p.id === q.lover);
+          const v = full ? 1 : Math.max(0, Math.min(1, 1.3 * (1 - dist(p, q) / HEAR_RADIUS))); // plus on est loin, moins on entend
+          if (v > 0) msg.vol[q.id] = +v.toFixed(2);
+        }
+      }
+    }
     // les loups proches voient la lumière d'une porte entrouverte
     if (girl && isWolf(p) && p.alive && dist(p, girl) < AJAR_SEEN) msg.ajar = { i: girl.house.i, win: girl.peek.win };
     if (p === girl && n) { msg.detect = Math.min(1, n.detect / DETECT_TIME); msg.danger = danger; }
@@ -1257,6 +1295,7 @@ function lanIPs() {
 (async () => {
   accounts = await openAccounts();
   console.log(`  Comptes joueurs : ${accounts.kind}`);
+  console.log(`  Relais vocal (TURN) : ${ICE_SERVERS.length > 1 ? 'activé' : 'non configuré (TURN_USER / TURN_PASS)'}`);
   if (!process.env.DATABASE_URL && process.env.RENDER) console.warn('  ⚠ Pas de DATABASE_URL : les comptes seront effacés à chaque redémarrage du serveur !');
   httpServer.listen(PORT, onListen);
 })().catch(e => { console.error('Impossible d\'ouvrir la base des comptes :', e.message); process.exit(1); });

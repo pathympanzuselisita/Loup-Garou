@@ -67,6 +67,22 @@ le jeu la détecte et affiche les bons symboles.
 | Emote 🖕 | View | Create |
 | Rideau gauche / droit (Petite Fille) | LB / RB | L1 / R1 |
 
+## Chat vocal de proximité (micro)
+
+Bouton **🎙️ Micro** en haut de l'écran de jeu (touche **M** pour couper / rouvrir le micro).
+On entend les joueurs proches, **de plus en plus fort en s'approchant** : mêmes règles que le chat
+écrit (portée du cercle vert pendant le débat, tout le monde au conseil et en salle d'attente, les
+loups entre eux la nuit avec une **voix déformée**, la Petite Fille qui écoute derrière son rideau,
+les fantômes entre eux, les amoureux au 📞 en secret). Un **anneau vert** s'allume sous celui qui
+parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro demande le **https**
+(c'est le cas sur Render) ou `localhost`.
+
+Entre certains réseaux (4G, box très fermées, écoles), la connexion directe est impossible : il faut
+un **relais TURN**, par exemple l'offre gratuite de Metered (https://www.metered.ca/stun-turn).
+Renseigner sur Render, dans *Environment* : `TURN_USER` et `TURN_PASS` (identifiants Metered), et
+`TURN_URL` seulement pour un autre fournisseur. Au démarrage, le journal affiche
+« Relais vocal (TURN) : activé ».
+
 ## Graphismes et petits ordinateurs
 
 Dans **⚙️ Paramètres** (bouton de l'accueil, ou ⚙️ en haut de l'écran pendant la partie), la

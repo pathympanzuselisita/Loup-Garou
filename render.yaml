@@ -18,3 +18,8 @@ services:
       # code secret du mode développeur : demandé à la création
       - key: DEV_CODE
         sync: false
+      # relais vocal (Metered, facultatif) : pour que le micro passe entre tous les réseaux (4G, box…)
+      - key: TURN_USER
+        sync: false
+      - key: TURN_PASS
+        sync: false

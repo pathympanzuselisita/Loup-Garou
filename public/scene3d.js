@@ -818,6 +818,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       const op = ghost ? .45 : 1;
       c.bodyMat.opacity = op; c.headMat.opacity = op; c.handMat.opacity = op;
       updateHands(c, dt, moved > 0.5);
+      c.ring.material.opacity += ((e.speaking && !e.anon ? .9 : 0) - c.ring.material.opacity) * Math.min(1, dt * 12); // anneau vert : il parle
       c.bodyMat.color.set(e.anon ? '#202026' : e.color);
       const wolfish = e.anon || e.role === 'loup';
       c.ears.visible = wolfish;

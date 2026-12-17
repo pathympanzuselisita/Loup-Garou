@@ -281,3 +281,8 @@ body.touch .fs-btn[hidden] { display: none; }
 /* ---- graphismes */
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; margin: 12px 0 6px; }
 .set-row select { flex: 1; max-width: 250px; padding: 6px 8px; border-radius: 8px; background: #1a1d27; color: #e8e6e3; border: 1px solid rgba(255,255,255,.12); font-size: 13px; }
+
+/* ---- micro */
+#voiceBtn.on { background: #2f7a45; }
+#voiceBtn.off { background: #8a2d2d; }
+body.touch #voiceBtn { padding: 6px 8px; font-size: 12px; }
