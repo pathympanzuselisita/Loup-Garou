@@ -286,3 +286,8 @@ body.touch .fs-btn[hidden] { display: none; }
 #voiceBtn.on { background: #2f7a45; }
 #voiceBtn.off { background: #8a2d2d; }
 body.touch #voiceBtn { padding: 6px 8px; font-size: 12px; }
+
+.mic-row { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; }
+.mic-meter { flex: 1; height: 10px; border-radius: 6px; background: #1a1d27; border: 1px solid rgba(255,255,255,.12); overflow: hidden; }
+.mic-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #4caf50, #c6e94a); transition: width .08s; }
+.mic-row button { margin: 0; }

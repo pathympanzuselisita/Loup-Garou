@@ -79,6 +79,10 @@ les fantômes entre eux, les amoureux au 📞 en secret). Un **anneau vert** s'a
 parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro demande le **https**
 (c'est le cas sur Render) ou `localhost`.
 
+**Choisir son micro** : ⚙️ **Paramètres** (accueil ou en jeu) → menu **🎙️ Micro**. Le bouton
+**🎤 Tester** fait bouger une barre quand on parle. Le choix est retenu, et en pleine partie le
+nouveau micro remplace l'ancien sans couper l'appel (s'il est débranché, retour au micro par défaut).
+
 Entre certains réseaux (4G, box très fermées, écoles), la connexion directe est impossible : il faut
 un **relais TURN**, par exemple l'offre gratuite de Metered (https://www.metered.ca/stun-turn).
 Renseigner sur Render, dans *Environment* : `TURN_USER` et `TURN_PASS` (identifiants Metered), et

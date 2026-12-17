@@ -166,11 +166,78 @@ $('#gfxSel').onchange = () => {
   if (scene3d) { scene3d.autoQuality = v === 'auto'; if (v !== 'auto') scene3d.setQuality(+v); }
   showGfxNow();
 };
-const openSettings = () => { $('#gfxSel').value = String(gfxPref()); showGfxNow(); $('#settingsModal').hidden = false; };
+// ---------------------------------------------------------------- choix du micro
+function micPref() { try { return localStorage.getItem('lg-mic') || ''; } catch (e) { return ''; } }
+function micAudio(useDefault) {
+  const id = useDefault ? '' : micPref();
+  return { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(id ? { deviceId: { exact: id } } : {}) };
+}
+// le micro choisi ; s'il a été débranché, celui par défaut
+async function getMic() {
+  try { return await navigator.mediaDevices.getUserMedia({ audio: micAudio() }); }
+  catch (e) { if (micPref() && e.name !== 'NotAllowedError') return navigator.mediaDevices.getUserMedia({ audio: micAudio(true) }); throw e; }
+}
+async function fillMics() {
+  const sel = $('#micSel'), note = $('#micNote');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+    sel.disabled = true; note.textContent = 'Le micro ne marche qu\'en https.'; return;
+  }
+  let mics = [];
+  try { mics = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications'); } catch (e) { /* ignore */ }
+  const pref = micPref(), named = mics.some(d => d.label);
+  sel.innerHTML = '<option value="">Micro par défaut</option>' + mics.map((d, i) =>
+    `<option value="${esc(d.deviceId)}">${esc(d.label || `Micro ${i + 1}`)}</option>`).join('');
+  sel.value = mics.some(d => d.deviceId === pref) ? pref : '';
+  const cur = voice.track && voice.track.label;
+  note.textContent = !mics.length ? 'Aucun micro trouvé : branchez-en un puis rouvrez les Paramètres.'
+    : !named ? 'Appuyez sur « Tester » pour autoriser le micro et voir le nom de chacun.'
+    : cur ? `Micro utilisé en jeu : ${cur}.` : 'Parlez après « Tester » : la barre doit bouger.';
+}
+// test du micro : une barre qui bouge quand on parle
+const micTest = { stream: null, an: null, ctx: null, timer: 0 };
+function stopMicTest() {
+  if (micTest.stream) micTest.stream.getTracks().forEach(t => t.stop());
+  if (micTest.ctx) micTest.ctx.close().catch(() => {});
+  micTest.stream = micTest.an = micTest.ctx = null;
+  $('#micTest').textContent = '🎤 Tester';
+}
+async function startMicTest() {
+  stopMicTest();
+  try {
+    micTest.stream = await getMic();
+    micTest.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = micTest.ctx.createMediaStreamSource(micTest.stream);
+    const an = micTest.ctx.createAnalyser(); an.fftSize = 512; src.connect(an);
+    micTest.an = { an, buf: new Uint8Array(an.fftSize) };
+    $('#micTest').textContent = '⏹️ Arrêter';
+    fillMics();
+  } catch (e) {
+    $('#micNote').textContent = 'Micro refusé ou introuvable : autorisez le micro dans le navigateur (icône à gauche de l\'adresse).';
+  }
+}
+$('#micTest').onclick = () => (micTest.stream ? stopMicTest() : startMicTest());
+$('#micSel').onchange = async () => {
+  try { localStorage.setItem('lg-mic', $('#micSel').value); } catch (e) { /* ignore */ }
+  if (micTest.stream) startMicTest();
+  if (voice.on) {
+    try { await openMic(); addLog(`🎙️ Micro changé : ${voice.track.label || 'micro par défaut'}.`, 'sys'); }
+    catch (e) { addLog('🎙️ Impossible d\'ouvrir ce micro : choisissez-en un autre dans les Paramètres.', 'sys warnm'); }
+  }
+};
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (!$('#settingsModal').hidden) fillMics(); });
+function micMeter() {
+  if ($('#settingsModal').hidden) return;
+  const a = micTest.an || (voice.on && voice.track && !voice.muted ? voice.localAn : null);
+  $('#micBar').style.width = `${Math.min(100, level(a) * 400)}%`;
+  requestAnimationFrame(micMeter);
+}
+
+const openSettings = () => { $('#gfxSel').value = String(gfxPref()); showGfxNow(); fillMics(); $('#settingsModal').hidden = false; micMeter(); };
+const closeSettings = () => { $('#settingsModal').hidden = true; stopMicTest(); };
 $('#settingsBtn').onclick = openSettings;
 $('#settingsBtnGame').onclick = openSettings;
-$('#settingsClose').onclick = () => { $('#settingsModal').hidden = true; };
-$('#settingsModal').onclick = e => { if (e.target.id === 'settingsModal') $('#settingsModal').hidden = true; };
+$('#settingsClose').onclick = closeSettings;
+$('#settingsModal').onclick = e => { if (e.target.id === 'settingsModal') closeSettings(); };
 
 // ---------------------------------------------------------------- skins
 let skinList = null;
@@ -923,9 +990,14 @@ class Disguise extends AudioWorkletProcessor {
 registerProcessor('disguise', Disguise);`;
 async function buildDisguise(stream) { // voix grave et grondante des loups
   try {
-    const url = URL.createObjectURL(new Blob([DISGUISE_WORKLET], { type: 'application/javascript' }));
-    await voice.actx.audioWorklet.addModule(url);
+    if (!voice.workletOk) {
+      const url = URL.createObjectURL(new Blob([DISGUISE_WORKLET], { type: 'application/javascript' }));
+      await voice.actx.audioWorklet.addModule(url);
+      voice.workletOk = true;
+    }
+    if (voice.disSrc) try { voice.disSrc.disconnect(); } catch (e) { /* ignore */ }
     const src = voice.actx.createMediaStreamSource(stream);
+    voice.disSrc = src;
     const node = new AudioWorkletNode(voice.actx, 'disguise', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
     const lp = voice.actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
     const dest = voice.actx.createMediaStreamDestination();
@@ -960,10 +1032,7 @@ async function startVoice() {
   voice.actx.resume().catch(() => {});
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('insecure');
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    voice.track = stream.getAudioTracks()[0];
-    voice.localAn = analyser(stream);
-    await buildDisguise(stream);
+    await openMic();
     addLog('🎙️ Micro activé : les joueurs proches vous entendent (plus ils sont loin, moins ils vous entendent). Touche M : couper / rouvrir.', 'sys');
   } catch (e) {
     addLog(window.isSecureContext ? '🎙️ Micro refusé ou introuvable : vous entendez les autres, mais eux ne vous entendent pas.' : '🎙️ Le micro ne marche qu\'en https : vous entendez seulement les autres.', 'sys warnm');
@@ -971,6 +1040,16 @@ async function startVoice() {
   voice.on = true;
   updateVoiceBtn();
   if (roomCode) socket.emit('voice-join');
+}
+// ouvre le micro choisi dans les Paramètres (ou celui par défaut) et le branche à la place de l'ancien
+async function openMic() {
+  const stream = await getMic();
+  const old = voice.track;
+  voice.track = stream.getAudioTracks()[0];
+  voice.localAn = analyser(stream);
+  await buildDisguise(stream);
+  if (old && old !== voice.track) old.stop();
+  routeVoice(); updateVoiceBtn(); fillMics();
 }
 function toggleMute() {
   if (!voice.on) return startVoice();
