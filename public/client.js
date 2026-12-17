@@ -166,6 +166,14 @@ $('#gfxSel').onchange = () => {
   if (scene3d) { scene3d.autoQuality = v === 'auto'; if (v !== 'auto') scene3d.setQuality(+v); }
   showGfxNow();
 };
+// ---------------------------------------------------------------- caméra suivie / libre
+function camPref() { try { return localStorage.getItem('lg-cam') || 'follow'; } catch (e) { return 'follow'; } }
+$('#camSel').onchange = () => {
+  const v = $('#camSel').value;
+  try { localStorage.setItem('lg-cam', v); } catch (e) { /* ignore */ }
+  if (scene3d) scene3d.camFollow = v === 'follow';
+};
+
 // ---------------------------------------------------------------- choix du micro
 function micPref() { try { return localStorage.getItem('lg-mic') || ''; } catch (e) { return ''; } }
 function micAudio(useDefault) {
@@ -239,6 +247,7 @@ volPrefs.all = volPrefs.all ?? 100; volPrefs.p = volPrefs.p || {};
 const saveVol = () => { try { localStorage.setItem('lg-vol', JSON.stringify(volPrefs)); } catch (e) { /* ignore */ } };
 const peerName = id => (P(id) || {}).name || '';
 function volFactor(id) {
+  if (voice.anon.has(id)) return volPrefs.all / 100; // voix anonyme (Petite Fille) : pas de réglage par joueur qui trahirait le loup
   const n = peerName(id), per = n && volPrefs.p[n] != null ? volPrefs.p[n] : 100;
   return (volPrefs.all / 100) * (per / 100);
 }
@@ -248,7 +257,7 @@ $('#volAll').oninput = () => {
 };
 let volListKey = '';
 function fillVolPlayers(force) {
-  const ids = [...voice.peers.keys()].filter(peerName);
+  const ids = [...voice.peers.keys()].filter(id => peerName(id) && !voice.anon.has(id));
   const key = ids.map(peerName).join('|');
   if (!force && key === volListKey) return;
   volListKey = key;
@@ -274,7 +283,7 @@ function fillVolPlayers(force) {
 }
 setInterval(() => { if (!$('#settingsModal').hidden) fillVolPlayers(); }, 1000);
 
-const openSettings = () => { $('#gfxSel').value = String(gfxPref()); showGfxNow(); fillMics();
+const openSettings = () => { $('#gfxSel').value = String(gfxPref()); $('#camSel').value = camPref(); showGfxNow(); fillMics();
   $('#volAll').value = volPrefs.all; $('#volAllLbl').textContent = `${volPrefs.all} %`; fillVolPlayers(true);
   $('#settingsModal').hidden = false; micMeter(); };
 const closeSettings = () => { $('#settingsModal').hidden = true; stopMicTest(); };
@@ -341,7 +350,7 @@ socket.on('welcome', cfg => {
   setTimeout(rejoinVoice, 300); // vocal : (re)branché une fois dans le salon
   $('#login').hidden = true;
   $('#game').hidden = false;
-  if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, quality: gfxPref(), onQuality: (lv, fps) => {
+  if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, quality: gfxPref(), camFollow: camPref() === 'follow', onQuality: (lv, fps) => {
     addLog(`🖥️ Le jeu ralentissait (${fps} images/s) : graphismes passés en qualité ${GFX_NAMES[lv].toLowerCase()} pour rester fluide.`, 'sys');
   }, onPick: id => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
@@ -355,12 +364,10 @@ socket.on('teleport', p => {
   me.x = p.x; me.y = p.y;
   if (scene3d) p.look === 'circle' ? scene3d.faceCenterFrom(p.x, p.y) : scene3d.faceHouseFrom(p.x, p.y);
 });
-const anonNames = new Map(); // silhouettes vues par la Petite Fille -> pseudo flou
 socket.on('pos', list => {
   visible = new Set();
-  for (const [id, x, y, blurName] of list) {
+  for (const [id, x, y] of list) {
     visible.add(id);
-    if (blurName) anonNames.set(id, blurName);
     if (id === myId) continue;
     const o = others.get(id);
     if (!o || Math.hypot(o.x - x, o.y - y) > 400) others.set(id, { x, y, tx: x, ty: y });
@@ -371,6 +378,8 @@ socket.on('state', st => {
   const prevPhase = S && S.phase;
   S = st;
   clockOffset = st.serverNow - Date.now();
+  const deadChat = st.me && !st.me.alive && st.phase !== 'lobby' && st.phase !== 'end';
+  chatIn.placeholder = deadChat ? '👻 Chat des morts (seuls les morts le lisent)…' : isTouch ? 'Message (joueurs proches)…' : 'Entrée pour parler (proximité)…';
   if (scene3d && st.houses) scene3d.setHouses(st.houses); // une maison par joueur
   if (prevPhase !== st.phase) { cupidSel = []; witchSel = { save: false, kill: null }; }
   renderAll();
@@ -829,7 +838,7 @@ function girlPanel() {
   if (S.spotted) return `<h4>👧 Repérée !</h4><p class="warn">Les loups vous ont vue. Vos rideaux restent fermés jusqu'au matin.</p>`;
   if (S.step !== 'loups') return `<h4>👧 Patience…</h4><p>C'est le tour de ${STEP_NAMES[S.step] || 'la Sorcière'}. Vous pourrez espionner pendant le tour des Loups-Garous.</p>`;
   return `<h4>👧 Espionner les loups</h4>
-    <p>Entrouvrez le rideau d'une fenêtre : vous regardez dehors à la première personne, par une fente étroite (bougez la souris pour regarder). Les loups lointains sont des silhouettes ; vous ne les reconnaissez que s'ils passent tout près… mais ils voient le rideau bouger !</p>
+    <p>Entrouvrez le rideau d'une fenêtre : vous regardez dehors à la première personne, par une fente étroite (bougez la souris pour regarder). Les loups ne sont que des silhouettes sans pseudo, et vous entendez leur voix déformée : à vous de deviner qui ils sont… mais ils voient le rideau bouger !</p>
     <div class="row"><button data-act="peek0" class="${S.peek && peekWin === 0 ? 'sel' : ''}" style="flex:1">🪟 Rideau gauche (Q)</button>
     <button data-act="peek1" class="${S.peek && peekWin === 1 ? 'sel' : ''}" style="flex:1">Rideau droit (D) 🪟</button></div>
     <button data-act="peekclose" ${S.peek ? '' : 'disabled'} style="width:100%">Refermer le rideau (E)</button>
@@ -967,7 +976,7 @@ function frame(t) {
   }
   for (const id of visible) if (id.startsWith('anon_') && others.get(id)) {
     const o = others.get(id), b = bubbles.get(id);
-    entities.push({ id, anon: true, name: anonNames.get(id) || '?', color: '#202026', alive: true, role: 'loup', x: o.x, y: o.y, bubble: b && b.until > now ? b.text : null });
+    entities.push({ id, anon: true, name: '🐺 ?', color: '#202026', alive: true, role: 'loup', x: o.x, y: o.y, bubble: b && b.until > now ? b.text : null });
   }
   updateCurtainView();
   const owners = {};
@@ -997,7 +1006,7 @@ requestAnimationFrame(frame);
 const nightInfo = { ajar: null, danger: 0 };
 socket.on('hear', m => {
   nightInfo.ajar = m.ajar || null; nightInfo.danger = m.danger || 0;
-  if (m.out) { voice.out = new Set(m.out); voice.vol = m.vol || {}; voice.disguise = !!m.disguise; routeVoice(); }
+  if (m.out) { voice.out = new Set(m.out); voice.vol = m.vol || {}; voice.disguise = !!m.disguise; voice.anon = new Set(m.anon || []); if (voice.ghost !== !!m.ghost) { voice.ghost = !!m.ghost; updateVoiceBtn(); } routeVoice(); }
   const bar = document.getElementById('detectBar');
   if (bar) bar.style.width = Math.round((m.detect || 0) * 100) + '%';
 });
@@ -1007,7 +1016,7 @@ socket.on('hear', m => {
 // positions, dit à qui envoyer sa voix et à quel volume entendre chacun (plus on est loin, moins on
 // entend). La nuit, la voix des loups est déformée pour qu'on ne les reconnaisse pas.
 const voice = { on: false, muted: false, track: null, wolfTrack: null, actx: null, localAn: null,
-  peers: new Map(), levels: new Map(), out: new Set(), vol: {}, disguise: false };
+  peers: new Map(), levels: new Map(), out: new Set(), vol: {}, disguise: false, anon: new Set(), ghost: false };
 const ICE_DEFAULT = [{ urls: 'stun:stun.l.google.com:19302' }];
 const DISGUISE_WORKLET = `
 class Disguise extends AudioWorkletProcessor {
@@ -1064,6 +1073,11 @@ function level(a) {
 }
 function updateVoiceBtn() {
   const b = $('#voiceBtn');
+  if (voice.on && voice.ghost) {
+    b.textContent = isTouch ? '👻' : '👻 Muet';
+    b.title = 'Les morts ne parlent plus : écrivez dans le chat (seuls les morts le voient). Vous entendez encore les vivants proches.';
+    b.classList.remove('on'); b.classList.add('off'); return;
+  }
   b.textContent = isTouch ? (!voice.on ? '🎙️' : !voice.track ? '🎧' : voice.muted ? '🔇' : '🎙️') // téléphone : icône seule
     : !voice.on ? '🎙️ Micro' : !voice.track ? '🎧 Écoute' : voice.muted ? '🔇 Coupé' : '🎙️ Ouvert';
   b.title = !voice.on ? 'Activer le micro (chat vocal de proximité)' : !voice.track ? 'Micro indisponible : vous entendez les autres' : voice.muted ? 'Rouvrir le micro (touche M)' : 'Couper le micro (touche M)';

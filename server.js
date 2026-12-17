@@ -42,7 +42,6 @@ const doorstep = (h, d = 80) => ({ x: h.x + Math.cos(h.face) * d, y: h.y + Math.
 const HEAR_RADIUS = 280;                 // portée du chat de proximité (px)
 const PEEK_RANGE = 520;                  // portée de vue de la Petite Fille
 const PEEK_HALF_ANGLE = 0.33;            // demi-angle du cône (rad, ~19°)
-const PEEK_IDENTIFY = 150;               // distance sous laquelle elle reconnaît un loup
 const AJAR_SEEN = 340;                   // un loup à cette distance voit la porte entrouverte
 const DETECT_RADIUS = 230;               // un loup à cette distance la repère peu à peu
 const DETECT_TIME = 2;                   // secondes cumulées pour être repérée
@@ -178,11 +177,11 @@ function canHear(listener, speaker) {
   if (listener.id === speaker.id) return false;
   if (game.phase === 'lobby' || game.phase === 'end') return true;
   const near = dist(listener, speaker) <= HEAR_RADIUS;
+  // téléphone des amoureux : seule l'autre moitié du couple entend, personne d'autre
+  if (onPhone(speaker)) return listener.id === speaker.lover;
   if (!speaker.alive) return ghostSight(listener) && !pendingDecision(speaker); // les fantômes ne parlent qu'aux fantômes
   if (!listener.alive) return near;                     // les fantômes entendent les vivants proches
   if (isNight()) {
-    // téléphone des amoureux : l'autre amoureux entend partout, les passants proches de la maison aussi
-    if (onPhone(speaker) && (listener.id === speaker.lover || (near && awakeOutside(listener)))) return true;
     return isWolf(speaker) && step() === 'loups' && near && (isWolf(listener) || peeking(listener)); // la nuit, seuls les loups parlent (et la Petite Fille écoute)
   }
   if (game.phase === 'vote' || game.phase === 'mayor') return true; // au conseil, tout le cercle s'entend
@@ -207,8 +206,6 @@ const seerRoaming = p => step() === 'voyante' && p.alive && p.role === 'voyante'
 const witchRoaming = p => game.phase === 'witch' && p.alive && p.role === 'sorciere' && game.night && !game.night.witchDone;
 // amoureux : téléphone la nuit
 const onPhone = p => isNight() && p.alive && p.lover && game.night && game.night.call && get(p.lover)?.alive;
-// joueurs éveillés dehors la nuit (ils peuvent surprendre une conversation téléphonique)
-const awakeOutside = p => p.alive && ((isWolf(p) && step() === 'loups') || seerRoaming(p) || witchRoaming(p) || roleRoaming(p) || peeking(p));
 // Garde, Assassin, Pyromane : sortent pendant leur tour tant qu'ils n'ont pas agi
 const roleRoaming = p => p.alive && ['garde', 'assassin', 'pyromane'].includes(p.role) && step() === p.role && !game.night.done[p.role];
 function canMove(p) {
@@ -710,7 +707,7 @@ function attach(socket, joinData) {
       if (!q.connected || !(q.id === me.id || canHear(q, me))) continue;
       // au téléphone, les messages ne vont qu'à l'amoureux : l'appel reste secret
       if (msg.phone && q.id !== me.id && q.id !== me.lover) continue;
-      if (msg.wolf && peeking(q) && dist(q, me) > PEEK_IDENTIFY) io.to(q.socketId).emit('chat', { ...msg, from: anonId(me), name: 'Loup ?', color: '#888888' });
+      if (msg.wolf && peeking(q)) io.to(q.socketId).emit('chat', { ...msg, from: anonId(me), name: 'Loup ?', color: '#888888' });
       else io.to(q.socketId).emit('chat', msg);
     }
   }));
@@ -907,7 +904,7 @@ function attach(socket, joinData) {
     lastEmote = Date.now();
     for (const q of all()) {
       if (!q.connected || (q.id !== me.id && !canSee(q, me))) continue;
-      const id = q.id !== me.id && peeking(q) && dist(q, me) > PEEK_IDENTIFY ? anonId(me) : me.id;
+      const id = q.id !== me.id && peeking(q) ? anonId(me) : me.id;
       io.to(q.socketId).emit('emote', { id, type });
     }
   }));
@@ -957,17 +954,6 @@ function anonId(p) {
   if (!n.anon.has(p.id)) n.anon.set(p.id, 'anon_' + Math.random().toString(36).slice(2, 8));
   return n.anon.get(p.id);
 }
-// pseudo brouillé (même longueur, mêmes majuscules) : la Petite Fille le voit flou sans pouvoir le lire
-function blurredName(p) {
-  const n = game.night;
-  if (!n) return '?';
-  if (!n.anonName) n.anonName = new Map();
-  if (!n.anonName.has(p.id)) {
-    const rl = up => String.fromCharCode((up ? 65 : 97) + Math.floor(Math.random() * 26));
-    n.anonName.set(p.id, [...p.name].map(ch => /[\p{L}\p{N}]/u.test(ch) ? rl(ch === ch.toUpperCase() && ch !== ch.toLowerCase()) : ch).join(''));
-  }
-  return n.anonName.get(p.id);
-}
 const posTimer = setInterval(() => {
   const ps = all();
   for (const p of ps) {
@@ -976,8 +962,8 @@ const posTimer = setInterval(() => {
     const girl = peeking(p);
     for (const q of ps) {
       if (!((q.connected || game.phase !== 'lobby') && canSee(p, q))) continue;
-      // la Petite Fille ne voit qu'une silhouette, sauf si le loup passe tout près
-      if (girl && q.id !== p.id && dist(p, q) > PEEK_IDENTIFY) list.push([anonId(q), q.x | 0, q.y | 0, blurredName(q)]);
+      // la Petite Fille ne voit que des silhouettes, sans aucun pseudo
+      if (girl && q.id !== p.id) list.push([anonId(q), q.x | 0, q.y | 0]);
       else list.push([q.id, q.x | 0, q.y | 0]);
     }
     io.to(p.socketId).emit('pos', list);
@@ -1010,17 +996,21 @@ const hearTimer = setInterval(() => {
     const msg = {};
     // voix : mêmes règles que le chat écrit (canHear). out = à qui j'envoie ma voix ; vol = à quel volume j'entends chacun
     if (p.voice) {
-      msg.out = []; msg.vol = {};
+      msg.out = []; msg.vol = {}; msg.anon = [];
       msg.disguise = isNight() && isWolf(p) && p.alive; // la nuit, voix de loup déformée
+      // les morts ne parlent plus au micro (ils écrivent dans le chat des morts)
+      msg.ghost = !p.alive && game.phase !== 'lobby' && game.phase !== 'end';
       const council = game.phase === 'vote' || game.phase === 'mayor';
       for (const q of ps) {
         if (!q.connected || !q.voice || q.id === p.id) continue;
-        // au téléphone, seule l'autre moitié du couple entend : l'appel reste secret
-        if (canHear(q, p) && !(onPhone(p) && q.id !== p.lover)) msg.out.push(q.id);
-        if (canHear(p, q) && !(onPhone(q) && p.id !== q.lover)) {
-          const full = game.phase === 'lobby' || game.phase === 'end' || council || (!p.alive && !q.alive) || (onPhone(q) && p.id === q.lover);
+        const qGhost = !q.alive && game.phase !== 'lobby' && game.phase !== 'end';
+        if (!msg.ghost && canHear(q, p)) msg.out.push(q.id);
+        if (!qGhost && canHear(p, q)) {
+          // la salle d'attente aussi suit la distance ; seuls le conseil, la fin et l'appel des amoureux sont à plein volume
+          const full = game.phase === 'end' || council || (onPhone(q) && p.id === q.lover);
           const v = full ? 1 : Math.max(0, Math.min(1, 1.3 * (1 - dist(p, q) / HEAR_RADIUS))); // plus on est loin, moins on entend
           if (v > 0) msg.vol[q.id] = +v.toFixed(2);
+          if (peeking(p) && isWolf(q)) msg.anon.push(q.id); // la Petite Fille ne doit pas savoir à qui est cette voix
         }
       }
     }

@@ -72,17 +72,21 @@ le jeu la détecte et affiche les bons symboles.
 ## Chat vocal de proximité (micro)
 
 Bouton **🎙️ Micro** en haut de l'écran de jeu (touche **M** pour couper / rouvrir le micro).
-On entend les joueurs proches, **de plus en plus fort en s'approchant** : mêmes règles que le chat
-écrit (portée du cercle vert pendant le débat, tout le monde au conseil et en salle d'attente, les
-loups entre eux la nuit avec une **voix déformée**, la Petite Fille qui écoute derrière son rideau,
-les fantômes entre eux, les amoureux au 📞 en secret). Un **anneau vert** s'allume sous celui qui
+On entend les joueurs proches, **de plus en plus fort en s'approchant**, y compris en **salle
+d'attente** (tout le monde à plein volume seulement au conseil et en fin de partie). La nuit, le
+village dort et **ne peut pas parler** ; seuls les **loups** parlent pendant leur tour, avec une
+**voix déformée** (la Petite Fille l'entend derrière son rideau, sans savoir qui parle). Les
+**amoureux** au 📞 ne sont entendus que l'un par l'autre. Les **morts ne parlent plus au micro** :
+ils écrivent dans le **chat des morts**, que seuls les morts lisent (ils entendent encore les vivants
+proches). Un **anneau vert** s'allume sous celui qui
 parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro demande le **https**
 (c'est le cas sur Render) ou `localhost`.
 
 **Choisir son micro** : ⚙️ **Paramètres** (accueil ou en jeu) → menu **🎙️ Micro**. Le bouton
 **🎤 Tester** fait bouger une barre quand on parle. Le choix est retenu, et en pleine partie le
 nouveau micro remplace l'ancien sans couper l'appel (s'il est débranché, retour au micro par défaut).
-Dans les mêmes Paramètres : **🔊 Volume des voix** (général, de 0 à 200 %) et, en partie, un
+**🎥 Caméra** (Paramètres) : **Suivie** (elle revient d'elle-même derrière le personnage) ou
+**Libre** (elle reste où on la place). Dans les mêmes Paramètres : **🔊 Volume des voix** (général, de 0 à 200 %) et, en partie, un
 réglage **par joueur** (curseur + bouton 🔊/🔇 pour le couper), retenu d'une partie à l'autre.
 
 Entre certains réseaux (4G, box très fermées, écoles), la connexion directe est impossible : il faut
@@ -165,8 +169,8 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 - **Petite Fille** : la nuit, **Q** ou **D** entrouvre le rideau de sa fenêtre gauche ou droite
   (**E** pour refermer). Elle regarde alors dehors **à la première personne**, par une fente
   étroite, en bougeant la souris, et lit ce que disent les loups proches. Aucune lumière ne sort de la
-  maison : seul le mouvement du rideau peut la trahir. De loin, un loup n'est qu'une
-  silhouette avec un **pseudo flouté** : elle ne le reconnaît que s'il passe tout près. Mais les loups voient le rideau
+  maison : seul le mouvement du rideau peut la trahir. Un loup n'est qu'une
+  **silhouette sans pseudo** (« 🐺 ? ») et elle entend sa **voix déformée** : à elle de deviner qui c'est. Mais les loups voient le rideau
   s'entrouvrir, et s'ils restent trop près trop longtemps, la meute découvre qui elle est.
 - Chaque maison a deux fenêtres à rideaux et une **boîte aux lettres** avec le nom de l'habitant.
 - **La nuit se joue en tours** : Cupidon (1ʳᵉ nuit), puis la Voyante, puis les Loups-Garous, puis
@@ -185,7 +189,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
   s'entend. On vote en **cliquant sur un joueur** (ou dans la liste) ; le nombre de voix s'affiche
   au-dessus des têtes. En cas d'égalité, personne n'est éliminé.
 - **Morts** : deviennent des fantômes, voient tous les rôles, entendent les vivants proches
-  et ne parlent qu'aux autres fantômes.
+  et n'écrivent qu'aux autres fantômes (chat des morts ; plus de micro).
 
 | Rôle | Pouvoir |
 |---|---|
@@ -198,7 +202,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 | 🔮 Voyante | La nuit, sort de chez elle et ouvre la boîte aux lettres d'une maison (E) pour lire le rôle de l'habitant, puis rentre dormir. Les rôles découverts restent affichés pour elle |
 | 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) — si c'est sa propre maison, elle est prévenue et peut se sauver sans sortir : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
 | 🏹 Chasseur | En mourant, abat un joueur. Il tire à l'aveugle : tant qu'il n'a pas tiré, il ne voit pas les rôles comme un fantôme (pareil pour le maire qui désigne son successeur) |
-| 💘 Cupidon | Lie deux amoureux la 1ʳᵉ nuit. Les amoureux ont un **téléphone** (touche T) pour s'écrire en secret la nuit (eux seuls lisent les messages) ; au matin, le village apprend que « les amoureux se sont appelés » |
+| 💘 Cupidon | Lie deux amoureux la 1ʳᵉ nuit. Les amoureux ont un **téléphone** (touche T) pour se parler en secret la nuit, au micro ou par écrit (eux seuls entendent et lisent) ; au matin, le village apprend que « les amoureux se sont appelés » |
 | 👧 Petite Fille | Entrouvre sa porte (E) la nuit pour espionner les loups dans un cône étroit — risque d'être repérée |
 
 **Victoire** : le village gagne quand tous les loups sont morts ; les loups quand il ne reste

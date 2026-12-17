@@ -109,7 +109,7 @@ export function weakDevice() {
   return { soft: softGpu, weak: softGpu || lowGpu || cores <= 2 || mem <= 2, gpu };
 }
 
-export function createScene(canvas, cfg, { onPick = null, mobile = false, quality = 'auto', onQuality = null } = {}) {
+export function createScene(canvas, cfg, { onPick = null, mobile = false, quality = 'auto', onQuality = null, camFollow = true } = {}) {
   const hw = weakDevice();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !hw.weak && quality !== 0, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
@@ -624,7 +624,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
   // caméra à la 3e personne : librement orientable, puis elle revient d'elle-même derrière le personnage
   const CAM_PITCH = 0.3, FOLLOW_DELAY = 700; // vue basse, presque à hauteur du personnage // hauteur par défaut, délai (ms) avant de se replacer
   let lastMe = null; // mon personnage
-  const cam = { yaw: 0.6, pitch: CAM_PITCH, dist: 10, target: new THREE.Vector3(), curPitch: CAM_PITCH, curDist: 10, manualAt: 0 };
+  const cam = { yaw: 0.6, pitch: CAM_PITCH, dist: 10, target: new THREE.Vector3(), curPitch: CAM_PITCH, curDist: 10, manualAt: 0, follow: camFollow };
   // un doigt / la souris : tourner la caméra (ou toucher un joueur) ; deux doigts : pincer pour zoomer
   let drag = null, pinch = null;
   const pointers = new Map();
@@ -861,7 +861,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
     // --- caméra
     // 3e personne : une fois la souris / le doigt / le stick relâché, la caméra revient derrière le personnage
     const topDown = inside && night && V.alive && !V.wolf && !V.seerRoam;
-    if (meChar && !drag && !pinch && !V.peek && !topDown && V.phase !== 'vote' && performance.now() - cam.manualAt > FOLLOW_DELAY) {
+    if (cam.follow && meChar && !drag && !pinch && !V.peek && !topDown && V.phase !== 'vote' && performance.now() - cam.manualAt > FOLLOW_DELAY) {
       const behind = meChar.heading + Math.PI;
       const dyaw = Math.atan2(Math.sin(behind - cam.yaw), Math.cos(behind - cam.yaw));
       cam.yaw += dyaw * Math.min(1, dt * 2.5);
@@ -923,7 +923,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
   // demi-angle horizontal du champ de la caméra (pour l'ouverture du rideau à l'écran)
   function hHalfFov() { return Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect); }
   setHouses(cfg.houses || []);
-  return { frame, setQuality, get quality() { return Q.level; }, set autoQuality(v) { Q.auto = !!v; }, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses, get myHeading() { return lastMe ? lastMe.heading : 0; },
+  return { frame, setQuality, get quality() { return Q.level; }, set autoQuality(v) { Q.auto = !!v; }, set camFollow(v) { cam.follow = !!v; }, mouseGround, collide, faceHouseFrom, faceCenterFrom, hHalfFov, openMailbox, playEmote, get yaw() { return cam.yaw; }, set yaw(v) { cam.yaw = v; }, setHouses, get myHeading() { return lastMe ? lastMe.heading : 0; },
     // manette : stick droit (caméra) et gâchettes (zoom)
     rotate(dyaw, dpitch) { cam.yaw += dyaw; cam.pitch = Math.max(0.12, Math.min(1.35, cam.pitch + dpitch)); cam.manualAt = performance.now(); },
     zoomBy(f) { cam.dist = Math.max(6, Math.min(80, cam.dist * f)); } };
