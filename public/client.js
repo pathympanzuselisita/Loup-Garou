@@ -673,6 +673,7 @@ function renderAll() {
   const PH = { lobby: '🏡 Salle d\'attente', night: `🌙 Nuit ${S.day}${S.step ? ' — ' + STEP_NAMES[S.step] : ''}`, witch: `🧪 Nuit ${S.day} — la sorcière`,
     hunter: '🏹 Le chasseur vise…', day: `☀️ Jour ${S.day} — débat`, vote: `🗳️ Jour ${S.day} — vote`, mayor: `🎖️ Jour ${S.day} — élection du maire`, heir: '🎖️ Le maire désigne son successeur', end: '🏁 Fin de partie' };
   $('#phaseLbl').textContent = PH[S.phase] || S.phase;
+  renderRoster();
   // carte de rôle
   const rc = $('#rolecard');
   const r = R(S.me.role);
@@ -972,6 +973,7 @@ function frame(t) {
   if (cm.textContent !== msg) cm.textContent = msg;
   cm.hidden = !msg;
   updateTurnBanner();
+  rosterSpeaking();
 
   // entités visibles
   const now = Date.now();
@@ -1000,6 +1002,39 @@ function frame(t) {
     showRing: S.phase !== 'lobby' && S.phase !== 'end' && (!isNightPhase() || wolfActive() || !S.me.alive),
   });
 }
+// ============================================ bandeau des joueurs (vivants / morts)
+// une vignette par joueur en haut de l'écran : couleur du joueur quand il est vivant,
+// grisée et barrée de rouge quand il est mort (avec un flash au moment de sa mort)
+const rosterSeen = new Map(); // id -> vivant au dernier affichage
+const initialOf = n => ([...String(n).replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?').toUpperCase();
+function renderRoster() {
+  const box = $('#roster');
+  if (!S || S.phase === 'lobby') { box.hidden = true; rosterSeen.clear(); return; }
+  const ps = S.players.filter(p => !p.spectator);
+  const nAlive = ps.filter(p => p.alive).length;
+  const key = ps.map(p => `${p.id}:${p.alive ? 1 : 0}:${p.role || ''}:${S.mayor === p.id ? 1 : 0}`).join('|');
+  box.hidden = false;
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  const tiles = ps.map(p => {
+    const died = rosterSeen.get(p.id) === true && !p.alive;
+    rosterSeen.set(p.id, p.alive);
+    const r = p.role && p.id !== myId ? R(p.role) : null;
+    const cls = ['rt', p.alive ? 'alive' : 'dead', p.id === myId ? 'me' : '', died ? 'died' : '', !p.connected ? 'off' : ''].join(' ');
+    const tip = `${p.name}${p.alive ? '' : ' (mort)'}${r ? ' · ' + r.name : ''}`;
+    return `<div class="${cls}" data-id="${esc(p.id)}" style="--pc:${esc(p.color)}" title="${esc(tip)}">
+      <span class="rt-ini">${esc(initialOf(p.name))}</span>${S.mayor === p.id && p.alive ? '<i class="rt-may">🎖️</i>' : ''}${r && !p.alive ? `<i class="rt-role">${r.icon}</i>` : ''}</div>`;
+  }).join('');
+  box.innerHTML = `<span class="rs-count alive"><b>${nAlive}</b> en vie</span><div class="rs-tiles">${tiles}</div><span class="rs-count dead">☠ <b>${ps.length - nAlive}</b></span>`;
+}
+let rosterTick = 0;
+function rosterSpeaking() {
+  const now = performance.now();
+  if (now - rosterTick < 120 || $('#roster').hidden) return;
+  rosterTick = now;
+  for (const t of $('#roster').querySelectorAll('.rt')) t.classList.toggle('talk', (voice.levels.get(t.dataset.id) || 0) > 0.04);
+}
+
 // ============================================ bannière « C'est votre tour »
 // grande bannière animée + petit son + vibration quand c'est à vous d'agir, puis une pastille
 // discrète en haut de l'écran (avec le temps restant) tant que vous n'avez pas agi

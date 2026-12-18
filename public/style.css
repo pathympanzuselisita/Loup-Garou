@@ -401,7 +401,7 @@ input:focus, select:focus { outline: none; border-color: var(--gold); box-shadow
 #turnBanner .tb-time:empty { display: none; }
 #turnBanner.urgent .tb-time { color: #ff6b5b; border-color: #ff6b5b; animation: pulse 1s infinite; }
 /* après quelques secondes : simple pastille en haut */
-#turnBanner.mini { top: 58px; padding: 6px 10px 6px 12px; gap: 10px; border-radius: 999px; }
+#turnBanner.mini { top: 104px; padding: 6px 10px 6px 12px; gap: 10px; border-radius: 999px; }
 #turnBanner.mini .tb-icon { font-size: 22px; }
 #turnBanner.mini .tb-title { font-size: 15px; }
 #turnBanner.mini .tb-sub { display: none; }
@@ -425,3 +425,41 @@ body.touch #turnBanner.mini .tb-title { font-size: 13px; }
 body.lowfx *, body.lowfx *::before { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 body.lowfx #rolecard, body.lowfx #panel, body.lowfx #chatlog, body.lowfx #emoteBar, body.lowfx #turnBanner, body.lowfx #topbar button, body.lowfx #timerLbl { background-color: rgba(14, 16, 24, .93); }
 body.lowfx #turnBanner::before { animation: none; display: none; }
+
+/* ---------- bandeau des joueurs : vivants en couleur, morts grisés et barrés ---------- */
+#roster { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px;
+  padding: 5px 10px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); box-shadow: var(--shadow);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); pointer-events: auto; max-width: calc(100vw - 680px); }
+#roster .rs-tiles { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+#roster .rs-count { font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--muted); }
+#roster .rs-count b { font-size: 16px; }
+#roster .rs-count.alive b { color: #7ee2a0; }
+#roster .rs-count.dead b { color: #ff6b5b; }
+#roster .rt { position: relative; width: 30px; height: 34px; border-radius: 7px; display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 85%, #fff 15%), color-mix(in srgb, var(--pc) 70%, #000 30%));
+  border: 2px solid rgba(255,255,255,.28); box-shadow: inset 0 -6px 10px rgba(0,0,0,.25); transition: filter .3s, opacity .3s, transform .2s, box-shadow .2s; }
+#roster .rt::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #7ee2a0; }
+#roster .rt-ini { font-weight: 800; font-size: 15px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0,0,0,.6); }
+#roster .rt.me { border-color: var(--gold); box-shadow: 0 0 10px rgba(232, 182, 76, .6), inset 0 -6px 10px rgba(0,0,0,.25); }
+#roster .rt.talk { transform: translateY(-2px); box-shadow: 0 0 0 2px #4fe08a, 0 0 12px #4fe08a; }
+#roster .rt.off { opacity: .55; }
+#roster .rt-may { position: absolute; top: -3px; right: -3px; font-size: 11px; font-style: normal; }
+/* mort : grisé, barre rouge en diagonale, tête de mort */
+#roster .rt.dead { background: linear-gradient(180deg, #3b3e48, #1f2128); border-color: rgba(255,80,60,.5); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); }
+#roster .rt.dead::after { background: #ff4b3a; }
+#roster .rt.dead::before { content: ""; position: absolute; left: -20%; right: -20%; top: 50%; height: 3px; background: #ff3b2f;
+  transform: rotate(-50deg); box-shadow: 0 0 6px #ff3b2f; z-index: 2; }
+#roster .rt.dead .rt-ini { opacity: .35; }
+#roster .rt-role { position: absolute; bottom: 1px; right: 1px; font-size: 11px; font-style: normal; z-index: 3; filter: drop-shadow(0 0 2px #000); }
+#roster .rt.died { animation: rtDie 1.4s ease-out; }
+@keyframes rtDie { 0% { transform: scale(1.35); box-shadow: 0 0 0 3px #ff3b2f, 0 0 24px #ff3b2f; }
+  40% { transform: scale(1.15); box-shadow: 0 0 0 3px #ff3b2f, 0 0 18px #ff3b2f; } 100% { } }
+@media (max-width: 1100px) { #roster { max-width: calc(100vw - 40px); top: 104px; } #turnBanner.mini { top: 150px; } }
+body.touch #roster { top: auto; bottom: max(8px, env(safe-area-inset-bottom)); left: calc(max(16px, env(safe-area-inset-left)) + 128px); transform: none;
+  padding: 3px 6px; gap: 6px; max-width: calc(50vw - 150px); z-index: 7; }
+body.touch #turnBanner.mini { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 36px) !important; }
+body.touch #roster .rt { width: 18px; height: 22px; border-radius: 5px; border-width: 1.5px; }
+body.touch #roster .rt-ini { font-size: 10px; }
+body.touch #roster .rs-count { font-size: 10px; } body.touch #roster .rs-count b { font-size: 12px; }
+body.touch #roster .rt-role, body.touch #roster .rt-may { font-size: 8px; }
+body.touch #roster .rs-count.alive { display: none; }
