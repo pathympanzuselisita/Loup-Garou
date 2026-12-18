@@ -743,6 +743,41 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       const halo = add(new THREE.TorusGeometry(.32, .035, 8, 28), glow, 0, 2.35, 0, Math.PI / 2); halo.castShadow = false;
       const ring = add(new THREE.RingGeometry(.7, .82, 32), new THREE.MeshBasicMaterial({ color: '#b3001b', transparent: true, opacity: .6, side: THREE.DoubleSide }), 0, .05, 0, -Math.PI / 2); ring.castShadow = false;
       g.userData.spin = halo;
+    } else if (id === 'heros') { // super-héros : cape, masque, emblème
+      const red = new THREE.MeshStandardMaterial({ color: '#c0262d', roughness: .6, side: THREE.DoubleSide });
+      add(new THREE.CylinderGeometry(.44, .78, 1.35, 20, 1, true, Math.PI * .55, Math.PI * .9), red, 0, .9, -.02);
+      add(new THREE.TorusGeometry(.4, .05, 8, 20, Math.PI * .9), red, 0, 1.55, 0, Math.PI / 2, 0, Math.PI * .55);
+      add(new THREE.CylinderGeometry(.375, .375, .13, 24, 1, true, -Math.PI * .42, Math.PI * .84), new THREE.MeshStandardMaterial({ color: '#141418', side: THREE.DoubleSide }), 0, 1.8, 0);
+      for (const sx of [-1, 1]) { const w = add(new THREE.SphereGeometry(.055, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }), sx * .13, 1.8, .36); w.scale.set(1.2, .6, .5); }
+      const em = add(new THREE.CylinderGeometry(.16, .16, .03, 5), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#a87400', emissiveIntensity: .4 }), 0, 1.05, .42, Math.PI / 2);
+      em.scale.z = .9;
+    } else if (id === 'armure') { // armure high-tech : casque, visière lumineuse, épaulettes
+      const met = new THREE.MeshStandardMaterial({ color: '#5d6b7a', metalness: .8, roughness: .3 });
+      add(new THREE.SphereGeometry(.39, 20, 14), met, 0, 1.77, 0);
+      const vis = add(new THREE.BoxGeometry(.46, .08, .1), new THREE.MeshBasicMaterial({ color: '#46e6ff' }), 0, 1.8, .34); vis.castShadow = false;
+      for (const sx of [-1, 1]) add(new THREE.SphereGeometry(.2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), met, sx * .42, 1.38, 0);
+      const st = add(new THREE.BoxGeometry(.06, .45, .04), new THREE.MeshBasicMaterial({ color: '#46e6ff' }), 0, 1.0, .42); st.castShadow = false;
+    } else if (id === 'toon') { // cartoon : gros yeux ronds et mèches en zigzag
+      const white = SKM('#ffffff'), black = SKM('#111111');
+      for (const sx of [-1, 1]) {
+        add(new THREE.SphereGeometry(.14, 16, 12), white, sx * .13, 1.86, .27);
+        add(new THREE.SphereGeometry(.05, 10, 8), black, sx * .12, 1.86, .41);
+      }
+      const hair = SKM('#3b2a1a');
+      for (let k = 0; k < 5; k++) add(new THREE.ConeGeometry(.06, .3, 6), hair, (k - 2) * .1, 2.17, -.04, 0, 0, (k - 2) * -.25);
+    } else if (id === 'aura') { // guerrier à aura : cheveux en pointes, bandeau, aura d'énergie
+      const hair = SKM('#1a1a1f');
+      const up = new THREE.Vector3(0, 1, 0);
+      for (const [el, az] of [[1.5, 0], [.9, 0], [.9, 1.6], [.9, -1.6], [.9, 3.14], [.55, 2.4], [.55, -2.4], [.55, 3.14], [.35, 2.0], [.35, -2.0], [.6, .8], [.6, -.8]]) {
+        const n = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az));
+        if (az === 0 && el < 1) n.z *= .3; // pas de mèche dans les yeux
+        n.normalize();
+        const m = add(new THREE.ConeGeometry(.11, .42, 6), hair, n.x * .38, 1.75 + n.y * .38, n.z * .38);
+        m.quaternion.setFromUnitVectors(up, n);
+      }
+      add(new THREE.TorusGeometry(.37, .04, 8, 24), SKM('#d9481e'), 0, 1.92, 0, Math.PI / 2);
+      const aura = add(new THREE.CylinderGeometry(.55, .9, 2.4, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#7fd4ff', transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 1.15, 0);
+      aura.castShadow = false; g.userData.aura = aura;
     }
     return g;
   }
@@ -964,6 +999,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       if (e.isMe) { meChar = c; lastMe = c; }
       setSkin(c, e.anon ? 'classique' : (e.skin || 'classique')); // les silhouettes anonymes n'ont pas de skin
       if (c.skinG && c.skinG.userData.spin) c.skinG.userData.spin.rotation.z += dt * 1.5;
+      if (c.skinG && c.skinG.userData.aura) { const au = c.skinG.userData.aura, t = performance.now() / 1000; au.rotation.y += dt * 2; au.scale.set(1 + Math.sin(t * 9) * .05, 1 + Math.sin(t * 6) * .04, 1 + Math.sin(t * 9) * .05); au.material.opacity = .18 + Math.sin(t * 11) * .06; }
       if (V.phase === 'vote' && e.alive && Math.hypot(e.x - cfg.center.x, e.y - cfg.center.y) < cfg.councilRadius + 30)
         c.heading = Math.atan2(cfg.center.x - e.x, cfg.center.y - e.y); // au conseil, tout le monde regarde le feu
       const cur = c.inner.rotation.y; let dh = c.heading - cur; dh = Math.atan2(Math.sin(dh), Math.cos(dh));

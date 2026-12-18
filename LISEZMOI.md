@@ -38,7 +38,11 @@ l'accueil (bouton **🎭 Skins**) ; le serveur refuse un skin pas encore débloq
 | 6 | 🌸 Couronne de fleurs |
 | 8 | 🎩 Haut-de-forme et monocle |
 | 10 | 👑 Couronne royale |
+| 12 | 🦸 Super-héros (cape, masque, emblème) |
+| 14 | 🤖 Armure high-tech (casque à visière lumineuse) |
 | 15 | 🌕 Lune de sang (auréole rougeoyante) |
+| 18 | 👀 Cartoon (gros yeux ronds, mèches) |
+| 20 | 🔥 Guerrier à l'aura (cheveux en pointes, bandeau, aura d'énergie) |
 
 La liste se trouve dans `accounts.js` (`SKINS`), les modèles 3D dans `public/scene3d.js`
 (`buildSkin`). Les silhouettes anonymes (la nuit, de loin) ne montrent pas leur skin.
@@ -215,7 +219,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 | 🧪 Sorcière | Pendant son tour, sort chercher la maison griffée par les loups (E) — si c'est sa propre maison, elle est prévenue et peut se sauver sans sortir : potion de vie pour sauver la victime, ou potion de mort chez quelqu'un d'autre (qui meurt en plus), ou rien. Une action par nuit |
 | 🏹 Chasseur | En mourant, abat un joueur. Il tire à l'aveugle : tant qu'il n'a pas tiré, il ne voit pas les rôles comme un fantôme (pareil pour le maire qui désigne son successeur) |
 | 💘 Cupidon | Lie deux amoureux la 1ʳᵉ nuit. Les amoureux ont un **téléphone** (touche T) pour se parler en secret la nuit, au micro ou par écrit (eux seuls entendent et lisent) ; au matin, le village apprend que « les amoureux se sont appelés » |
-| 👧 Petite Fille | Entrouvre sa porte (E) la nuit pour espionner les loups dans un cône étroit — risque d'être repérée |
+| 👧 Petite Fille | Entrouvre sa porte (E) la nuit pour espionner les loups dans un cône étroit — risque d'être repérée (les loups apprennent alors qui elle est, mais elle peut continuer à espionner) |
 
 **Victoire** : le village gagne quand tous les loups sont morts ; les loups quand il ne reste
 qu'eux ; un couple d'amoureux s'il est seul survivant.

@@ -31,7 +31,11 @@ const SKINS = [
   { id: 'fleurs', name: 'Couronne de fleurs', icon: '🌸', level: 6 },
   { id: 'noble', name: 'Haut-de-forme', icon: '🎩', level: 8 },
   { id: 'roi', name: 'Couronne royale', icon: '👑', level: 10 },
+  { id: 'heros', name: 'Super-héros', icon: '🦸', level: 12 },
+  { id: 'armure', name: 'Armure high-tech', icon: '🤖', level: 14 },
   { id: 'lune', name: 'Lune de sang', icon: '🌕', level: 15 },
+  { id: 'toon', name: 'Cartoon', icon: '👀', level: 18 },
+  { id: 'aura', name: "Guerrier à l'aura", icon: '🔥', level: 20 },
 ];
 const skinOk = (id, level) => SKINS.some(k => k.id === id && k.level <= level);
 

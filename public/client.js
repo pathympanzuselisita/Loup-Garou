@@ -529,7 +529,7 @@ window.addEventListener('blur', () => keys.clear());
 let peekAngle = Math.PI / 2, peekPitch = 0, peekWin = 0, lastPeekSend = 0, lastPeekKey = '';
 const isGirlNight = () => S && S.me.role === 'petitefille' && S.me.alive && isNightPhase();
 function openCurtain(win) {
-  if (!isGirlNight() || S.step !== 'loups' || S.spotted) return;
+  if (!isGirlNight() || S.step !== 'loups') return;
   const h = myHouse(); if (h && !S.peek) { peekAngle = h.face; peekPitch = 0; }
   S.peek = true; peekWin = win; S.peekWin = win;
   sendPeek(true);
@@ -846,14 +846,14 @@ function rolePanel(role) {
     <button data-act="role-skip" style="width:100%;margin-top:6px">${y.today ? 'Rentrer chez moi' : 'Ne rien faire cette nuit'}</button>`;
 }
 function girlPanel() {
-  if (S.spotted) return `<h4>👧 Repérée !</h4><p class="warn">Les loups vous ont vue. Vos rideaux restent fermés jusqu'au matin.</p>`;
+  const spotTxt = S.spotted ? `<p class="warn">😱 Repérée ! Les loups savent qui vous êtes, mais vous pouvez continuer à espionner.</p>` : '';
   if (S.step !== 'loups') return `<h4>👧 Patience…</h4><p>C'est le tour de ${STEP_NAMES[S.step] || 'la Sorcière'}. Vous pourrez espionner pendant le tour des Loups-Garous.</p>`;
   return `<h4>👧 Espionner les loups</h4>
     <p>Entrouvrez le rideau d'une fenêtre : vous regardez dehors à la première personne, par une fente étroite (bougez la souris pour regarder). Les loups ne sont que des silhouettes sans pseudo, et vous entendez leur voix déformée : à vous de deviner qui ils sont… mais ils voient le rideau bouger !</p>
     <div class="row"><button data-act="peek0" class="${S.peek && peekWin === 0 ? 'sel' : ''}" style="flex:1">🪟 Rideau gauche (Q)</button>
     <button data-act="peek1" class="${S.peek && peekWin === 1 ? 'sel' : ''}" style="flex:1">Rideau droit (D) 🪟</button></div>
     <button data-act="peekclose" ${S.peek ? '' : 'disabled'} style="width:100%">Refermer le rideau (E)</button>
-    <div id="detectWrap" style="margin-top:8px">Risque d'être repérée : <div style="height:8px;background:#2a3040;border-radius:4px;overflow:hidden"><div id="detectBar" style="height:100%;width:0;background:#e5533c"></div></div></div>`;
+    ${spotTxt || `<div id="detectWrap" style="margin-top:8px">Risque d'être repérée : <div style="height:8px;background:#2a3040;border-radius:4px;overflow:hidden"><div id="detectBar" style="height:100%;width:0;background:#e5533c"></div></div></div>`}`;
 }
 function wolfCount(id) {
   if (!S.wolfVotes) return '';
@@ -959,7 +959,7 @@ function frame(t) {
     else if (seerRoaming()) { const mb = nearMailbox(); msg = mb ? `📬 E : ouvrir la boîte aux lettres de ${mb.name}` : '🔮 Allez jusqu\'à une boîte aux lettres'; }
     else if (seerOutside()) msg = '🌙 Vous rentrez dormir…';
     else if (canPhone() && !(isGirlNight() && S.peek)) msg = S.call ? `📞 En ligne avec ${P(S.me.lover).name}…` : `💤 Vous dormez… (📞 T : appeler ${P(S.me.lover).name})`;
-    else msg = isGirlNight() && S.step === 'loups' ? (S.spotted ? '😱 Repérée ! Rideaux fermés.' : S.peek ? (nightInfo.danger ? '⚠ Un loup est tout près !' : '') : '👧 Q ou D : entrouvrir le rideau gauche ou droit')
+    else msg = isGirlNight() && S.step === 'loups' ? (S.peek ? (nightInfo.danger ? '⚠ Un loup est tout près !' : '') : '👧 Q ou D : entrouvrir le rideau gauche ou droit')
       : needsAction() ? '' : `💤 Vous dormez… (tour de ${STEP_NAMES[S.step] || 'la Sorcière'})`;
   }
   // bandeau d'appel des amoureux
@@ -1061,7 +1061,7 @@ function turnKind() {
   if (S.phase === 'vote' || S.phase === 'mayor') return (S.votes || {})[myId] ? null : S.phase;
   if (S.phase === 'witch') return S.witch && !S.witch.done ? 'sorciere' : null;
   if (S.phase === 'night') {
-    if (isGirlNight() && S.step === 'loups' && !S.spotted && !S.peek) return 'petitefille';
+    if (isGirlNight() && S.step === 'loups' && !S.peek) return 'petitefille';
     if (needsAction()) return S.step === 'loups' ? 'loup' : TURN_TXT[S.me.role] ? S.me.role : null;
   }
   return null;
@@ -1335,7 +1335,7 @@ function eAction() {
   const rt = roleTarget();
   if (rt && rt.label.includes('E :')) return { label: { garde: '🛡️ Protéger', assassin: '🗡️ Poignarder', pyromane: '🛢️ Huiler' }[S.me.role], run: () => socket.emit('house-act', rt.p.house.i) };
   // Petite Fille : sur téléphone, un bouton pour entrouvrir / refermer le rideau
-  if (isGirlNight() && S.step === 'loups' && !S.spotted) return { girl: true, label: S.peek ? '🪟 Refermer' : '🪟 Rideau', run: () => (S.peek ? closeCurtain() : openCurtain(1)) };
+  if (isGirlNight() && S.step === 'loups') return { girl: true, label: S.peek ? '🪟 Refermer' : '🪟 Rideau', run: () => (S.peek ? closeCurtain() : openCurtain(1)) };
   return null;
 }
 

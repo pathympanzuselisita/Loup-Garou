@@ -39,7 +39,7 @@ const COUNCIL_RADIUS = 150;              // cercle du conseil (vote) sur la plac
 // chaque joueur a sa place dans le cercle, du côté de sa maison
 const seatOf = h => { const a = Math.atan2(h.y - CENTER.y, h.x - CENTER.x); return { x: CENTER.x + Math.cos(a) * COUNCIL_RADIUS, y: CENTER.y + Math.sin(a) * COUNCIL_RADIUS }; };
 const doorstep = (h, d = 80) => ({ x: h.x + Math.cos(h.face) * d, y: h.y + Math.sin(h.face) * d });
-const HEAR_RADIUS = 280;                 // portée du chat de proximité (px)
+const HEAR_RADIUS = 420;                 // portée du chat de proximité (px)
 const PEEK_RANGE = 520;                  // portée de vue de la Petite Fille
 const PEEK_HALF_ANGLE = 0.33;            // demi-angle du cône (rad, ~19°)
 const AJAR_SEEN = 340;                   // un loup à cette distance voit la porte entrouverte
@@ -797,7 +797,7 @@ function attach(socket, joinData) {
     }, 4500);
   }));
   socket.on('peek', guard(({ open, angle, win } = {}) => {
-    if (step() !== 'loups' || !me.alive || !isGirl(me) || game.night.spotted || !me.house) return;
+    if (step() !== 'loups' || !me.alive || !isGirl(me) || !me.house) return;
     const was = me.peek && `${me.peek.open}:${me.peek.win}`;
     // on ne peut regarder que vers l'extérieur, à travers la fenêtre
     let da = Number.isFinite(angle) ? Math.atan2(Math.sin(angle - me.house.face), Math.cos(angle - me.house.face)) : 0;
@@ -1006,12 +1006,11 @@ const hearTimer = setInterval(() => {
     if (danger) n.detect += 0.2 * danger;
     if (n.detect >= DETECT_TIME) {
       n.spotted = true;
-      girl.peek.open = false;
       for (const w of alive().filter(isWolf)) {
         w.seen[girl.id] = girl.role;
         sys(`👀 Vous avez surpris la Petite Fille qui vous espionnait : c'est ${girl.name} !`, 'wolf', w.id);
       }
-      sys('😱 Les loups vous ont repérée ! Vous refermez vite le rideau… mais ils savent qui vous êtes.', 'warn', girl.id);
+      sys('😱 Les loups vous ont repérée : ils savent qui vous êtes ! Vous pouvez continuer à espionner… à vos risques.', 'warn', girl.id);
       broadcastState();
     }
   }
@@ -1062,7 +1061,7 @@ function addBots(n) {
   n = Math.max(1, Math.min(HOUSE_COUNT - 1, n | 0));
   for (let j = 0; j < n; j++) {
     const k = botSeq++;
-    const level = 1 + Math.floor(Math.random() * 16);
+    const level = 1 + Math.floor(Math.random() * 21);
     const owned = SKINS.filter(sk => sk.level <= level);
     const user = { id: `bot_${code}_${k}`, name: '🤖 ' + BOT_NAMES[k % BOT_NAMES.length], level, skin: owned[Math.floor(Math.random() * owned.length)].id, bot: true };
     const sock = fakeSocket(user);
