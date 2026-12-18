@@ -36,11 +36,11 @@ const SKINS = [
   { id: 'lune', name: 'Lune de sang', icon: '🌕', level: 15 },
   { id: 'toon', name: 'Cartoon', icon: '👀', level: 18 },
   { id: 'aura', name: "Guerrier à l'aura", icon: '🔥', level: 20 },
-  { id: 'degarni', name: 'Polo et crâne dégarni', icon: '👨‍🦲', level: 22 },
-  { id: 'afro', name: 'Afro bleue et perles rouges', icon: '💙', level: 24 },
-  { id: 'tetine', name: 'Bébé à la tétine', icon: '🍼', level: 26 },
-  { id: 'perles', name: 'Mini-robe et perles', icon: '👗', level: 28 },
-  { id: 'piques', name: 'Cheveux en piques', icon: '👕', level: 30 },
+  { id: 'degarni', name: 'Polo et crâne dégarni', icon: '👨‍🦲', level: 2 },
+  { id: 'afro', name: 'Afro bleue et perles rouges', icon: '💙', level: 3 },
+  { id: 'tetine', name: 'Bébé à la tétine', icon: '🍼', level: 4 },
+  { id: 'perles', name: 'Mini-robe et perles', icon: '👗', level: 5 },
+  { id: 'piques', name: 'Cheveux en piques', icon: '👕', level: 6 },
 ];
 const skinOk = (id, level) => SKINS.some(k => k.id === id && k.level <= level);
 
