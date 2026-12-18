@@ -782,13 +782,12 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       const white = SKM('#f4f4f0'), blue = SKM('#2f5fb3');
       top(white, .72); bottom(blue, .72);
       add(new THREE.TorusGeometry(.437, .025, 8, 24), SKM('#3a2a1e'), 0, .72, 0, Math.PI / 2); // ceinture
-      add(new THREE.BoxGeometry(.025, .4, .02), SKM('#24498c'), 0, .32, .43); // pli du pantalon
       add(new THREE.TorusGeometry(.29, .05, 8, 24), white, 0, 1.47, 0, Math.PI / 2); // col du polo
       for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.13, .1, .02), white, sx * .07, 1.4, .37, -.35, 0, sx * .5); // pointes du col
       for (const y of [1.35, 1.27]) add(new THREE.SphereGeometry(.022, 8, 6), SKM('#cfcfc8'), 0, y, .415);
       // couronne de cheveux autour de la nuque, sommet chauve
       const hair = SKM('#3d2f24');
-      add(new THREE.SphereGeometry(.375, 24, 8, Math.PI / 2 + 1.0, Math.PI * 2 - 2.0, 1.05, .45), hair, 0, 1.75, 0);
+      add(new THREE.SphereGeometry(.375, 24, 8, Math.PI / 2 + 1.75, Math.PI * 2 - 3.5, 1.3, .5), hair, 0, 1.75, 0); // seulement derrière, sous le niveau des yeux
       for (const sx of [-1, 1]) add(new THREE.TorusGeometry(.07, .008, 6, 12, Math.PI), hair, sx * .05, 2.12, 0, 0, Math.PI / 2, 0); // deux poils rescapés
       add(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff4e6', transparent: true, opacity: .35 }), .1, 2.07, .12); // reflet sur le crâne
     } else if (id === 'afro') { // robe verte, grande afro bleue toute droite, collier de perles rouges
@@ -798,7 +797,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       necklace('#d8232a');
       const blue = SKM('#2b63d9'), rnd = seeded(11);
       add(new THREE.SphereGeometry(.4, 24, 14, 0, Math.PI * 2, 0, 1.2), blue, 0, 1.75, -.02); // cheveux sur le crâne
-      add(new THREE.SphereGeometry(.4, 24, 14, Math.PI / 2 + 1.1, Math.PI * 2 - 2.2, 1.1, .8), blue, 0, 1.75, -.02); // nuque
+      add(new THREE.SphereGeometry(.4, 24, 14, Math.PI / 2 + 1.75, Math.PI * 2 - 3.5, 1.1, .8), blue, 0, 1.75, -.02); // nuque (sans déborder sur le visage)
       add(new THREE.CylinderGeometry(.3, .33, .75, 20), blue, 0, 2.38, -.04); // colonne bien droite
       add(new THREE.SphereGeometry(.3, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), blue, 0, 2.75, -.04);
       for (let k = 0; k < 34; k++) { // boucles de l'afro
