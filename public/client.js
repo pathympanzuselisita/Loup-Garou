@@ -973,7 +973,6 @@ function frame(t) {
   if (cm.textContent !== msg) cm.textContent = msg;
   cm.hidden = !msg;
   updateTurnBanner();
-  rosterSpeaking();
 
   // entités visibles
   const now = Date.now();
@@ -1005,34 +1004,36 @@ function frame(t) {
 // ============================================ bandeau des joueurs (vivants / morts)
 // une vignette par joueur en haut de l'écran : couleur du joueur quand il est vivant,
 // grisée et barrée de rouge quand il est mort (avec un flash au moment de sa mort)
-const rosterSeen = new Map(); // id -> vivant au dernier affichage
-const initialOf = n => ([...String(n).replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?').toUpperCase();
+const rosterSeen = new Map(); // tuile -> vivante au dernier affichage
+const ROLE_ORDER = ['loup', 'voyante', 'sorciere', 'chasseur', 'cupidon', 'petitefille', 'garde', 'ange', 'assassin', 'pyromane', 'villageois'];
+// une vignette par rôle de la composition : en couleur tant qu'un joueur de ce rôle est en vie,
+// grisée et barrée de rouge quand il est mort (les rôles des morts sont annoncés à tous)
 function renderRoster() {
   const box = $('#roster');
-  if (!S || S.phase === 'lobby') { box.hidden = true; rosterSeen.clear(); return; }
-  const ps = S.players.filter(p => !p.spectator);
-  const nAlive = ps.filter(p => p.alive).length;
-  const key = ps.map(p => `${p.id}:${p.alive ? 1 : 0}:${p.role || ''}:${S.mayor === p.id ? 1 : 0}`).join('|');
+  if (!S || S.phase === 'lobby' || !S.composition) { box.hidden = true; rosterSeen.clear(); return; }
+  const comp = [...S.composition].sort((a, b) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b));
+  const deadCount = {};
+  for (const p of S.players) if (!p.spectator && !p.alive && p.role) deadCount[p.role] = (deadCount[p.role] || 0) + 1;
+  const used = {};
+  const tiles = comp.map((role, i) => {
+    const k = (used[role] = (used[role] || 0) + 1);
+    return { role, i, dead: k <= (deadCount[role] || 0) };
+  });
+  const nAlive = tiles.filter(t => !t.dead).length;
+  const key = tiles.map(t => t.role + (t.dead ? 'x' : '')).join('|') + ':' + S.me.role;
   box.hidden = false;
   if (box.dataset.key === key) return;
   box.dataset.key = key;
-  const tiles = ps.map(p => {
-    const died = rosterSeen.get(p.id) === true && !p.alive;
-    rosterSeen.set(p.id, p.alive);
-    const r = p.role && p.id !== myId ? R(p.role) : null;
-    const cls = ['rt', p.alive ? 'alive' : 'dead', p.id === myId ? 'me' : '', died ? 'died' : '', !p.connected ? 'off' : ''].join(' ');
-    const tip = `${p.name}${p.alive ? '' : ' (mort)'}${r ? ' · ' + r.name : ''}`;
-    return `<div class="${cls}" data-id="${esc(p.id)}" style="--pc:${esc(p.color)}" title="${esc(tip)}">
-      <span class="rt-ini">${esc(initialOf(p.name))}</span>${S.mayor === p.id && p.alive ? '<i class="rt-may">🎖️</i>' : ''}${r && !p.alive ? `<i class="rt-role">${r.icon}</i>` : ''}</div>`;
-  }).join('');
-  box.innerHTML = `<span class="rs-count alive"><b>${nAlive}</b> en vie</span><div class="rs-tiles">${tiles}</div><span class="rs-count dead">☠ <b>${ps.length - nAlive}</b></span>`;
-}
-let rosterTick = 0;
-function rosterSpeaking() {
-  const now = performance.now();
-  if (now - rosterTick < 120 || $('#roster').hidden) return;
-  rosterTick = now;
-  for (const t of $('#roster').querySelectorAll('.rt')) t.classList.toggle('talk', (voice.levels.get(t.dataset.id) || 0) > 0.04);
+  let mine = false;
+  box.innerHTML = `<span class="rs-count alive"><b>${nAlive}</b> en vie</span><div class="rs-tiles">${tiles.map(t => {
+    const r = R(t.role) || { icon: '?', name: t.role };
+    const id = `${t.role}#${t.i}`;
+    const died = rosterSeen.get(id) === true && t.dead;
+    rosterSeen.set(id, !t.dead);
+    const me = !mine && !t.dead && S.me.alive && t.role === S.me.role && (mine = true);
+    const team = t.role === 'loup' ? 'wolf' : ['assassin', 'pyromane'].includes(t.role) ? 'solo' : 'vil';
+    return `<div class="rt ${t.dead ? 'dead' : 'alive'} ${died ? 'died' : ''} ${me ? 'me' : ''} t-${team}" title="${esc(r.name)}${t.dead ? ' (mort)' : ' (en vie)'}${me ? ' — vous' : ''}"><span class="rt-ic">${r.icon}</span></div>`;
+  }).join('')}</div><span class="rs-count dead">☠ <b>${tiles.length - nAlive}</b></span>`;
 }
 
 // ============================================ bannière « C'est votre tour »

@@ -261,6 +261,8 @@ function viewFor(p) {
   const v = {
     phase: game.phase, day: game.day, timerEnd: game.timerEnd, houses: game.houses, dev: !!game.dev, serverNow: Date.now(),
     hostId: game.hostId, settings: game.settings, winner: game.winner,
+    // composition publique ; après le premier vote, l'Ange restant est devenu un simple villageois
+    composition: game.phase === 'lobby' || !game.composition ? null : game.voteRound ? game.composition.map(r => (r === 'ange' ? 'villageois' : r)) : game.composition,
     me: { id: p.id, role: p.role, alive: p.alive, lover: p.lover, spectator: p.spectator },
     players: all().map(q => ({
       id: q.id, name: q.name, color: q.color, alive: q.alive, connected: q.connected,
@@ -351,7 +353,7 @@ function startGame(force = null) {
     p.role = roles[i]; p.alive = true; p.spectator = false; p.lover = null; p.seen = {};
   });
   Object.assign(game, { day: 0, lastGuarded: null, oiled: [], lit: false, potions: { life: true, death: true }, lovers: null,
-    votes: {}, hunterQueue: [], hunter: null, winner: null, mayor: null, heir: null, mayorQueue: null, voteRound: 0, angel: null });
+    votes: {}, hunterQueue: [], hunter: null, winner: null, mayor: null, heir: null, mayorQueue: null, voteRound: 0, angel: null, composition: null });
   game.readyVote.clear();
   for (const p of players) {
     const r = ROLE_INFO[p.role];
@@ -362,6 +364,7 @@ function startGame(force = null) {
     }
     announce(`Vous êtes ${r.icon} ${r.name}`, r.desc + extra, p.id);
   }
+  game.composition = roles.slice(); // composition annoncée à tous (bandeau des rôles)
   sys(`La partie commence avec ${players.length} joueurs. Composition : ${countRoles(roles)}.`, 'phase');
   startNight();
 }
