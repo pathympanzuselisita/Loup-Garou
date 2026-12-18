@@ -180,16 +180,17 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
   // dalle du conseil : anneau de pierre claire
   flat(new THREE.RingGeometry(CR - 1.1, CR + 1.1, 64), new THREE.MeshStandardMaterial({ color: '#b9ad95', roughness: .9 }), 0.05);
   flat(new THREE.RingGeometry(CR + 1.1, CR + 1.35, 64), new THREE.MeshStandardMaterial({ color: '#5d5346', roughness: .9 }), 0.055);
-  // un siège de pierre derrière chaque place (une par maison) — reconstruits avec les maisons
-  const seatGeo = new THREE.CylinderGeometry(.55, .65, .6, 10);
+  // une place par maison : dalle ronde posée exactement là où le joueur se tient pendant le vote
+  // (basse : on peut marcher dessus le reste du temps) — reconstruites avec les maisons
+  const seatGeo = new THREE.CylinderGeometry(.8, .9, .1, 20), seatRimGeo = new THREE.TorusGeometry(.86, .06, 6, 24);
+  const seatRimMat = new THREE.MeshStandardMaterial({ color: '#4a4138', roughness: .9 });
   const seatGroup = new THREE.Group(); scene.add(seatGroup);
   function buildSeats(list) {
     seatGroup.clear();
     for (const h of list) {
-      const a = Math.atan2(h.y - cfg.center.y, h.x - cfg.center.x), r = CR + 1.5;
-      const st = new THREE.Mesh(seatGeo, stoneMat); st.position.set(C.x + Math.cos(a) * r, .3, C.z + Math.sin(a) * r);
-      st.castShadow = true; st.receiveShadow = true; seatGroup.add(st);
-      colliders.push({ x: cfg.center.x + Math.cos(a) * r / SC, y: cfg.center.y + Math.sin(a) * r / SC, r: 14, dyn: true });
+      const a = Math.atan2(h.y - cfg.center.y, h.x - cfg.center.x), x = C.x + Math.cos(a) * CR, z = C.z + Math.sin(a) * CR;
+      const st = new THREE.Mesh(seatGeo, stoneMat); st.position.set(x, .06, z); st.receiveShadow = true; seatGroup.add(st);
+      const rim = new THREE.Mesh(seatRimGeo, seatRimMat); rim.rotation.x = Math.PI / 2; rim.position.set(x, .1, z); seatGroup.add(rim);
     }
   }
   // feu de camp au centre
@@ -303,6 +304,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
     for (let k = colliders.length - 1; k >= 0; k--) if (colliders[k].dyn) colliders.splice(k, 1);
     houses = list.map((h, i) => buildHouse(h, i));
     buildSeats(list);
+    buildYards(list);
     buildPaths(list.length ? Math.hypot(list[0].x - cfg.center.x, list[0].y - cfg.center.y) * SC : VR);
   }
   function buildHouse(h, i) {
@@ -441,6 +443,160 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
     const sf = Math.sin(h.face), cf = Math.cos(h.face);
     colliders.push({ x: h.x + (MB.x * sf + MB.z * cf) / SC, y: h.y + (-MB.x * cf + MB.z * sf) / SC, r: 12, dyn: true });
     return { g, claws, oil, shield, roof, hinge, windows, curtainMat, doorMat, sheet, label, labelKey: '', plateCv, plateTex, flag, owner: null, doorAngle: 0, doorTarget: 0, h, d, t };
+  }
+
+
+  // ------------------------------------------ arrière des maisons : potagers, bois, puits…
+  // Chaque type d'objet est dessiné en une fois pour tout le village (InstancedMesh) : léger même sur un petit PC.
+  // Repère local d'une maison : +Z regarde la place, donc l'arrière est vers -Z.
+  const yardGroup = new THREE.Group(); scene.add(yardGroup);
+  const YM = {
+    fence: new THREE.MeshStandardMaterial({ map: T.wood, color: '#b08a5e', roughness: .95 }),
+    soil: new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 1 }),
+    cabbage: new THREE.MeshStandardMaterial({ color: '#5f9e3e', roughness: .9, flatShading: true }),
+    leek: new THREE.MeshStandardMaterial({ color: '#86b84a', roughness: .9 }),
+    pumpkin: new THREE.MeshStandardMaterial({ color: '#d9771f', roughness: .8, flatShading: true }),
+    log: new THREE.MeshStandardMaterial({ map: T.wood, color: '#9a6b42', roughness: 1 }),
+    logEnd: new THREE.MeshStandardMaterial({ color: '#d8b98a', roughness: 1 }),
+    barrel: new THREE.MeshStandardMaterial({ map: T.wood, color: '#8a5a32', roughness: .85 }),
+    hoop: new THREE.MeshStandardMaterial({ color: '#3a3a3a', metalness: .5, roughness: .5 }),
+    hay: new THREE.MeshStandardMaterial({ color: '#d9b75a', roughness: 1, flatShading: true }),
+    stone: stoneMat,
+    water: new THREE.MeshStandardMaterial({ color: '#1f3a4d', roughness: .15, metalness: .2 }),
+    roof: new THREE.MeshStandardMaterial({ map: T.roof, color: '#7a4a30', roughness: .85 }),
+    rope: new THREE.MeshStandardMaterial({ color: '#cdbb94', roughness: 1 }),
+    flower: [new THREE.MeshStandardMaterial({ color: '#e05a7a' }), new THREE.MeshStandardMaterial({ color: '#f2d04b' }), new THREE.MeshStandardMaterial({ color: '#8f7ae0' }), new THREE.MeshStandardMaterial({ color: '#f4f0e6' })],
+    cloth: ['#c0392b', '#2e6da4', '#f4f0e6', '#e0b04b', '#6a9e5a'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide })),
+    bush: new THREE.MeshStandardMaterial({ color: '#3f7f3a', roughness: 1, flatShading: true }),
+  };
+  const YG = {
+    post: new THREE.BoxGeometry(.12, .9, .12), rail: new THREE.BoxGeometry(1, .08, .06),
+    row: new THREE.BoxGeometry(1, .14, .5), cabbage: new THREE.IcosahedronGeometry(.22, 0), leek: new THREE.ConeGeometry(.07, .5, 5),
+    pumpkin: new THREE.SphereGeometry(.28, 8, 6),
+    log: new THREE.CylinderGeometry(.16, .16, 1.4, 7), logEnd: new THREE.CircleGeometry(.15, 7),
+    barrel: new THREE.CylinderGeometry(.38, .34, .95, 12), hoop: new THREE.TorusGeometry(.375, .03, 4, 16),
+    hay: new THREE.CylinderGeometry(.9, 1.05, 1.1, 9), hayTop: new THREE.SphereGeometry(.9, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2),
+    well: new THREE.CylinderGeometry(.85, .9, .8, 14, 1, true), wellTop: new THREE.TorusGeometry(.86, .1, 6, 16), water: new THREE.CircleGeometry(.78, 14),
+    wellPost: new THREE.BoxGeometry(.12, 1.9, .12), wellRoof: new THREE.ConeGeometry(1.2, .7, 4), crank: new THREE.CylinderGeometry(.06, .06, 1.9, 6),
+    cartBed: new THREE.BoxGeometry(1.5, .25, 2.2), cartSide: new THREE.BoxGeometry(.08, .4, 2.2), wheel: new THREE.TorusGeometry(.5, .07, 5, 12), shaft: new THREE.BoxGeometry(.08, .08, 1.8),
+    linePost: new THREE.BoxGeometry(.1, 2.1, .1), line: new THREE.CylinderGeometry(.015, .015, 1, 4), cloth: new THREE.PlaneGeometry(.55, .7),
+    flower: new THREE.SphereGeometry(.09, 6, 4), bush: new THREE.IcosahedronGeometry(.7, 0),
+    rock: new THREE.DodecahedronGeometry(.6, 0), stump: new THREE.CylinderGeometry(.35, .45, .5, 8),
+  };
+  function buildYards(list) {
+    yardGroup.children.forEach(m => m.dispose && m.dispose()); yardGroup.clear();
+    const items = new Map(); // "geo|mat" -> { geo, mat, shadow, list: [Matrix4] }
+    const mH = new THREE.Matrix4(), mL = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    const put = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, shadow = true) => {
+      const k = geo.uuid + '|' + mat.uuid;
+      if (!items.has(k)) items.set(k, { geo, mat, shadow, list: [] });
+      mL.compose(v.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz, 'YXZ')), sc.set(sx, sy, sz));
+      items.get(k).list.push(mH.clone().multiply(mL));
+    };
+    // obstacle (rond) en coordonnées locales de la maison, converti en px du serveur
+    let H = null;
+    const block = (x, z, r) => {
+      const wx = H.x + (x * H.sf + z * H.cf) / SC, wy = H.y + (-x * H.cf + z * H.sf) / SC; // même calcul que la boîte aux lettres
+      colliders.push({ x: wx, y: wy, r, dyn: true });
+    };
+    list.forEach((h, i) => {
+      const rot = Math.atan2(Math.cos(h.face), Math.sin(h.face));
+      H = { x: h.x, y: h.y, sf: Math.sin(h.face), cf: Math.cos(h.face) };
+      mH.compose(toW(h.x, h.y), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot), sc.set(1, 1, 1));
+      const rnd = seeded(1000 + i * 7919);
+      const side = i % 2 ? 1 : -1; // le tas de bois change de côté d'une maison à l'autre
+
+      // --- potager clôturé derrière la maison (x : -2.6 → 2.6, z : -3.1 → -6.9)
+      const X0 = -2.6, X1 = 2.6, Z0 = -3.1, Z1 = -6.9;
+      const fenceSide = (ax, az, bx, bz) => {
+        const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 1.3)), ang = Math.atan2(bz - az, bx - ax);
+        for (let k = 0; k <= n; k++) { const t = k / n; put(YG.post, YM.fence, ax + (bx - ax) * t, .45, az + (bz - az) * t); }
+        for (const y of [.35, .7]) put(YG.rail, YM.fence, (ax + bx) / 2, y, (az + bz) / 2, 0, -ang, 0, len, 1, 1);
+        for (let k = 0; k <= Math.round(len / .8); k++) { const t = k / Math.round(len / .8); block(ax + (bx - ax) * t, az + (bz - az) * t, 9); }
+      };
+      fenceSide(X0, Z0, X0, Z1); fenceSide(X0, Z1, X1, Z1); fenceSide(X1, Z1, X1, Z0);
+      // le côté maison reste ouvert sur un petit portillon : deux bouts de clôture
+      fenceSide(X0, Z0, -.7, Z0); fenceSide(.7, Z0, X1, Z0);
+      // rangées de terre labourée et légumes
+      for (let r = 0; r < 4; r++) {
+        const z = -3.8 - r * .85;
+        put(YG.row, YM.soil, 0, .07, z, 0, 0, 0, 4.4, 1, 1, false);
+        const kind = (i + r) % 3;
+        for (let c = 0; c < 6; c++) {
+          const x = -1.9 + c * .76 + (rnd() - .5) * .12;
+          if (kind === 0) put(YG.cabbage, YM.cabbage, x, .3, z, rnd() * 3, rnd() * 3, 0, 1, .8, 1, false);
+          else if (kind === 1) { put(YG.leek, YM.leek, x - .12, .4, z); put(YG.leek, YM.leek, x + .12, .38, z + .05); }
+          else if (c % 2 === 0) put(YG.pumpkin, YM.pumpkin, x, .3, z, 0, rnd() * 3, 0, 1, .75, 1);
+        }
+      }
+      // fleurs le long de la clôture du fond
+      for (let k = 0; k < 9; k++) put(YG.flower, YM.flower[(i + k) % YM.flower.length], -2.3 + k * .58, .22 + rnd() * .1, Z1 + .35, 0, 0, 0, 1, 1, 1, false);
+
+      // --- tas de bûches contre le mur de côté
+      const wx = side * 3.55;
+      for (let lvl = 0; lvl < 3; lvl++) for (let k = 0; k < 4 - lvl; k++) {
+        const z = -1.4 + (k + lvl * .5) * .34 - .5, y = .18 + lvl * .29;
+        put(YG.log, YM.log, wx, y, z, Math.PI / 2, 0, Math.PI / 2);
+        put(YG.logEnd, YM.logEnd, wx + side * .71, y, z, 0, side * Math.PI / 2, 0, 1, 1, 1, false);
+      }
+      block(wx, -1.3, 16);
+      // --- tonneaux
+      put(YG.barrel, YM.barrel, -side * 3.4, .48, -1.7); put(YG.hoop, YM.hoop, -side * 3.4, .25, -1.7, Math.PI / 2); put(YG.hoop, YM.hoop, -side * 3.4, .72, -1.7, Math.PI / 2);
+      if (i % 3 !== 1) { put(YG.barrel, YM.barrel, -side * 3.45, .48, -2.55); put(YG.hoop, YM.hoop, -side * 3.45, .25, -2.55, Math.PI / 2); put(YG.hoop, YM.hoop, -side * 3.45, .72, -2.55, Math.PI / 2); }
+      block(-side * 3.42, -2.1, 16);
+
+      // --- un « plus » différent selon la maison, au fond du jardin
+      const kind = i % 4, ex = side * -.2, ez = -8.6;
+      if (kind === 0) { // meule de foin
+        put(YG.hay, YM.hay, ex - 1.2, .55, ez); put(YG.hayTop, YM.hay, ex - 1.2, 1.1, ez, 0, 0, 0, 1, .7, 1);
+        put(YG.hay, YM.hay, ex + .9, .45, ez - .3, 0, 0, 0, .8, .8, .8); put(YG.hayTop, YM.hay, ex + .9, .9, ez - .3, 0, 0, 0, .8, .55, .8);
+        block(ex - 1.2, ez, 22); block(ex + .9, ez - .3, 18);
+      } else if (kind === 1) { // puits couvert
+        put(YG.well, YM.stone, ex, .4, ez); put(YG.wellTop, YM.stone, ex, .82, ez, Math.PI / 2); put(YG.water, YM.water, ex, .5, ez, -Math.PI / 2, 0, 0, 1, 1, 1, false);
+        put(YG.wellPost, YM.fence, ex - .85, 1.3, ez); put(YG.wellPost, YM.fence, ex + .85, 1.3, ez);
+        put(YG.crank, YM.fence, ex, 1.85, ez, 0, 0, Math.PI / 2);
+        put(YG.wellRoof, YM.roof, ex, 2.55, ez, 0, Math.PI / 4, 0, 1.1, 1, .8);
+        block(ex, ez, 22);
+      } else if (kind === 2) { // charrette
+        const cx = ex, cz = ez, ry = .4;
+        put(YG.cartBed, YM.fence, cx, .75, cz, 0, ry); put(YG.cartSide, YM.fence, cx + Math.cos(ry) * .72, 1.05, cz - Math.sin(ry) * .72, 0, ry); put(YG.cartSide, YM.fence, cx - Math.cos(ry) * .72, 1.05, cz + Math.sin(ry) * .72, 0, ry);
+        for (const sd of [-1, 1]) put(YG.wheel, YM.log, cx + Math.cos(ry) * .85 * sd, .5, cz - Math.sin(ry) * .85 * sd, 0, ry + Math.PI / 2);
+        put(YG.shaft, YM.fence, cx + Math.sin(ry) * 1.6, .4, cz + Math.cos(ry) * 1.6, -.25, ry);
+        put(YG.hayTop, YM.hay, cx, .9, cz, 0, 0, 0, .7, .45, 1);
+        block(cx, cz, 26);
+      } else { // corde à linge
+        put(YG.linePost, YM.fence, ex - 2, 1.05, ez); put(YG.linePost, YM.fence, ex + 2, 1.05, ez);
+        put(YG.line, YM.rope, ex, 1.98, ez, 0, 0, Math.PI / 2, 1, 4, 1, false);
+        for (let k = 0; k < 4; k++) put(YG.cloth, YM.cloth[(i + k) % YM.cloth.length], ex - 1.4 + k * .95, 1.6, ez, 0, 0, (rnd() - .5) * .08);
+        block(ex - 2, ez, 6); block(ex + 2, ez, 6);
+      }
+      // buissons de part et d'autre du jardin
+      for (const sd of [-1, 1]) { put(YG.bush, YM.bush, sd * 3.6, .5, -5.2 + rnd(), 0, rnd() * 3, 0, 1, .8, 1); block(sd * 3.6, -5.2, 14); }
+    });
+    // entre les jardins et la forêt : rochers, buissons, fleurs et souches éparpillés
+    {
+      mH.identity();
+      const rnd = seeded(4242 + list.length);
+      const R = list.length ? Math.hypot(list[0].x - cfg.center.x, list[0].y - cfg.center.y) : cfg.ring.rx;
+      const rMin = R + 250, rMax = cfg.ring.rx + 215; // en px : au-delà des jardins, avant les premiers arbres
+      const da = Math.atan2(cfg.den.y - cfg.center.y, cfg.den.x - cfg.center.x);
+      const yards = list.map(h => { const dx = h.x - cfg.center.x, dy = h.y - cfg.center.y, n = Math.hypot(dx, dy); return { x: h.x + dx / n * 120, y: h.y + dy / n * 120 }; });
+      for (let k = 0; k < 160 && rMax > rMin; k++) {
+        const ang = rnd() * Math.PI * 2, r = rMin + rnd() * (rMax - rMin), x = cfg.center.x + Math.cos(ang) * r, y = cfg.center.y + Math.sin(ang) * r;
+        if (Math.abs(Math.atan2(Math.sin(ang - da), Math.cos(ang - da))) < .12) continue; // chemin de la tanière
+        if (yards.some(g => Math.hypot(g.x - x, g.y - y) < 150)) continue;          // pas dans un jardin
+        const wx = x * SC, wz = y * SC, kind = rnd();
+        if (kind < .3) { const s = .5 + rnd() * .9; put(YG.rock, YM.stone, wx, s * .25, wz, rnd() * 3, rnd() * 3, 0, s, s * .7, s); if (s > .9) colliders.push({ x, y, r: 12 * s, dyn: true }); }
+        else if (kind < .6) { const s = .6 + rnd() * .7; put(YG.bush, YM.bush, wx, s * .45, wz, 0, rnd() * 3, 0, s, s * .8, s); colliders.push({ x, y, r: 12 * s, dyn: true }); }
+        else if (kind < .9) { const c = YM.flower[Math.floor(rnd() * YM.flower.length)]; for (let f = 0; f < 5; f++) put(YG.flower, c, wx + (rnd() - .5) * 1.2, .14, wz + (rnd() - .5) * 1.2, 0, 0, 0, 1, 1, 1, false); }
+        else { put(YG.stump, YM.log, wx, .25, wz, 0, rnd() * 3); put(YG.logEnd, YM.logEnd, wx, .51, wz, -Math.PI / 2, 0, 0, 2.4, 2.4, 1, false); colliders.push({ x, y, r: 10, dyn: true }); }
+      }
+    }
+    for (const it of items.values()) {
+      const im = new THREE.InstancedMesh(it.geo, it.mat, it.list.length);
+      it.list.forEach((m, k) => im.setMatrixAt(k, m));
+      im.castShadow = it.shadow; im.receiveShadow = true; yardGroup.add(im);
+    }
   }
 
   // --------------------------------------------------------- personnages
