@@ -76,8 +76,8 @@ le jeu la détecte et affiche les bons symboles.
 ## Chat vocal de proximité (micro)
 
 Bouton **🎙️ Micro** en haut de l'écran de jeu (touche **M** pour couper / rouvrir le micro).
-On entend les joueurs proches, **de plus en plus fort en s'approchant**, y compris en **salle
-d'attente** (tout le monde à plein volume seulement au conseil et en fin de partie). La nuit, le
+En partie, on entend les joueurs proches, **de plus en plus fort en s'approchant**. En **salle
+d'attente**, au conseil (votes) et en fin de partie, **tout le monde s'entend à plein volume**. La nuit, le
 village dort et **ne peut pas parler** ; seuls les **loups** parlent pendant leur tour, avec une
 **voix déformée** (la Petite Fille l'entend derrière son rideau, sans savoir qui parle). Les
 **amoureux** au 📞 ne sont entendus que l'un par l'autre. Les **morts ne parlent plus au micro** :

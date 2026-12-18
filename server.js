@@ -1029,8 +1029,8 @@ const hearTimer = setInterval(() => {
         const qGhost = !q.alive && game.phase !== 'lobby' && game.phase !== 'end';
         if (!msg.ghost && canHear(q, p)) msg.out.push(q.id);
         if (!qGhost && canHear(p, q)) {
-          // la salle d'attente aussi suit la distance ; seuls le conseil, la fin et l'appel des amoureux sont à plein volume
-          const full = game.phase === 'end' || council || (onPhone(q) && p.id === q.lover);
+          // salle d'attente, conseil, fin et appel des amoureux : tout le monde s'entend à plein volume
+          const full = game.phase === 'lobby' || game.phase === 'end' || council || (onPhone(q) && p.id === q.lover);
           const v = full ? 1 : Math.max(0, Math.min(1, 1.3 * (1 - dist(p, q) / HEAR_RADIUS))); // plus on est loin, moins on entend
           if (v > 0) msg.vol[q.id] = +v.toFixed(2);
           if (peeking(p) && isWolf(q)) msg.anon.push(q.id); // la Petite Fille ne doit pas savoir à qui est cette voix
