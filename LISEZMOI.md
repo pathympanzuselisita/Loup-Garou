@@ -85,6 +85,11 @@ parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro deman
 **Choisir son micro** : ⚙️ **Paramètres** (accueil ou en jeu) → menu **🎙️ Micro**. Le bouton
 **🎤 Tester** fait bouger une barre quand on parle. Le choix est retenu, et en pleine partie le
 nouveau micro remplace l'ancien sans couper l'appel (s'il est débranché, retour au micro par défaut).
+**Bandeau des joueurs** (en haut de l'écran pendant la partie) : une vignette par joueur, en
+couleur s'il est vivant, **grisée et barrée de rouge** s'il est mort (avec un flash rouge au moment de
+sa mort, et son rôle s'il est connu), le nombre de vivants et de morts, le 🎖️ du maire et un
+contour vert pour celui qui parle au micro.
+
 **À vous de jouer !** Quand c'est votre tour (rôle de nuit, vote, élection, Chasseur…), une
 **grande bannière** s'affiche avec un petit son (et une vibration sur téléphone), puis devient une
 pastille avec le temps restant tant que vous n'avez pas agi. Si l'onglet est en arrière-plan, son
