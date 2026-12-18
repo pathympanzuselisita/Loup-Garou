@@ -25,10 +25,15 @@ const XP = { played: 20, win: 40, survived: 10 };
 const SKINS = [
   { id: 'classique', name: 'Classique', icon: '🙂', level: 1 },
   { id: 'paille', name: 'Chapeau de paille', icon: '👒', level: 2 },
+  { id: 'degarni', name: 'Polo et crâne dégarni', icon: '👨‍🦲', level: 2 },
   { id: 'bucheron', name: 'Bûcheron', icon: '🧣', level: 3 },
+  { id: 'afro', name: 'Afro bleue et perles rouges', icon: '💙', level: 3 },
   { id: 'capuche', name: 'Cape à capuche', icon: '🧥', level: 4 },
+  { id: 'tetine', name: 'Bébé à la tétine', icon: '🍼', level: 4 },
   { id: 'plume', name: 'Chapeau à plume', icon: '🪶', level: 5 },
+  { id: 'perles', name: 'Mini-robe et perles', icon: '👗', level: 5 },
   { id: 'fleurs', name: 'Couronne de fleurs', icon: '🌸', level: 6 },
+  { id: 'piques', name: 'Cheveux en piques', icon: '👕', level: 6 },
   { id: 'noble', name: 'Haut-de-forme', icon: '🎩', level: 8 },
   { id: 'roi', name: 'Couronne royale', icon: '👑', level: 10 },
   { id: 'heros', name: 'Super-héros', icon: '🦸', level: 12 },
@@ -36,11 +41,6 @@ const SKINS = [
   { id: 'lune', name: 'Lune de sang', icon: '🌕', level: 15 },
   { id: 'toon', name: 'Cartoon', icon: '👀', level: 18 },
   { id: 'aura', name: "Guerrier à l'aura", icon: '🔥', level: 20 },
-  { id: 'degarni', name: 'Polo et crâne dégarni', icon: '👨‍🦲', level: 2 },
-  { id: 'afro', name: 'Afro bleue et perles rouges', icon: '💙', level: 3 },
-  { id: 'tetine', name: 'Bébé à la tétine', icon: '🍼', level: 4 },
-  { id: 'perles', name: 'Mini-robe et perles', icon: '👗', level: 5 },
-  { id: 'piques', name: 'Cheveux en piques', icon: '👕', level: 6 },
 ];
 const skinOk = (id, level) => SKINS.some(k => k.id === id && k.level <= level);
 

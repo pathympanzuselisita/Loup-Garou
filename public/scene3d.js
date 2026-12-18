@@ -869,8 +869,20 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
   }
   function setSkin(c, id) {
     if (c.skinKey === id) return;
-    if (c.skinG) { c.inner.remove(c.skinG); c.skinG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    if (c.skinG) { c.inner.remove(c.skinG); c.skinG.traverse(o => { if (o.geometry) o.geometry.dispose(); }); disposeObj(c.skinG); }
     c.skinKey = id; c.skinG = buildSkin(id); c.inner.add(c.skinG);
+    // les accessoires deviennent translucides avec le fantôme, et un clic dessus désigne le joueur
+    c.skinMats = []; c.skinMeshes = []; c.skinOp = 1;
+    c.skinG.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.castShadow) c.skinMeshes.push(o); // pas les effets lumineux (aura, halo…)
+      if (!c.skinMats.includes(o.material)) { o.material.userData.baseOp = o.material.opacity; o.material.transparent = true; c.skinMats.push(o.material); }
+    });
+  }
+  function setSkinOpacity(c, op) {
+    if (c.skinOp === op) return;
+    c.skinOp = op;
+    for (const m of c.skinMats) m.opacity = m.userData.baseOp * op;
   }
   function setName(c, text, color, blur = 0) {
     const key = text + color + blur;
@@ -1008,7 +1020,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
   function pick(clientX, clientY) {
     const v = new THREE.Vector2(clientX / window.innerWidth * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
     ray.setFromCamera(v, camera);
-    const objs = []; for (const c of chars.values()) objs.push(c.body, c.head);
+    const objs = []; for (const c of chars.values()) objs.push(c.body, c.head, ...(c.skinMeshes || []));
     const hits = ray.intersectObjects(objs, false);
     return hits.length ? hits[0].object.userData.pickId : null;
   }
@@ -1085,7 +1097,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       if (e.isMe) { meChar = c; lastMe = c; }
       setSkin(c, e.anon ? 'classique' : (e.skin || 'classique')); // les silhouettes anonymes n'ont pas de skin
       if (c.skinG && c.skinG.userData.spin) c.skinG.userData.spin.rotation.z += dt * 1.5;
-      if (c.skinG && c.skinG.userData.aura) { const au = c.skinG.userData.aura, t = performance.now() / 1000; au.rotation.y += dt * 2; au.scale.set(1 + Math.sin(t * 9) * .05, 1 + Math.sin(t * 6) * .04, 1 + Math.sin(t * 9) * .05); au.material.opacity = .18 + Math.sin(t * 11) * .06; }
+      if (c.skinG && c.skinG.userData.aura) { const au = c.skinG.userData.aura, t = performance.now() / 1000; au.rotation.y += dt * 2; au.scale.set(1 + Math.sin(t * 9) * .05, 1 + Math.sin(t * 6) * .04, 1 + Math.sin(t * 9) * .05); au.material.opacity = (.18 + Math.sin(t * 11) * .06) * c.skinOp; }
       if (V.phase === 'vote' && e.alive && Math.hypot(e.x - cfg.center.x, e.y - cfg.center.y) < cfg.councilRadius + 30)
         c.heading = Math.atan2(cfg.center.x - e.x, cfg.center.y - e.y); // au conseil, tout le monde regarde le feu
       const cur = c.inner.rotation.y; let dh = c.heading - cur; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -1095,6 +1107,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       c.g.position.set(e.x * SC, (ghost ? .35 + Math.sin(performance.now() / 400) * .12 : 0) + bob, e.y * SC);
       const op = ghost ? .45 : 1;
       c.bodyMat.opacity = op; c.headMat.opacity = op; c.handMat.opacity = op;
+      setSkinOpacity(c, op);
       updateHands(c, dt, moved > 0.5);
       c.ring.material.opacity += ((e.speaking && !e.anon ? .9 : 0) - c.ring.material.opacity) * Math.min(1, dt * 12); // anneau vert : il parle
       c.bodyMat.color.set(e.anon ? '#202026' : e.color);
@@ -1111,6 +1124,7 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       if (c.tag) c.tag.position.y = 2.75 + lift;
       if (c.bubble) c.bubble.position.y = (c.tag ? 3.3 : 2.75) + lift;
       c.body.userData.pickId = c.head.userData.pickId = e.id;
+      for (const m of c.skinMeshes) m.userData.pickId = e.id;
     }
     // vote : marqueur sous ma cible, barrière du cercle
     const tgtC = V.myVote && chars.get(V.myVote);
