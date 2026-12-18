@@ -778,8 +778,94 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       add(new THREE.TorusGeometry(.37, .04, 8, 24), SKM('#d9481e'), 0, 1.92, 0, Math.PI / 2);
       const aura = add(new THREE.CylinderGeometry(.55, .9, 2.4, 20, 1, true), new THREE.MeshBasicMaterial({ color: '#7fd4ff', transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 1.15, 0);
       aura.castShadow = false; g.userData.aura = aura;
+    } else if (id === 'degarni') { // crâne dégarni, polo blanc, pantalon bleu
+      const white = SKM('#f4f4f0'), blue = SKM('#2f5fb3');
+      top(white, .72); bottom(blue, .72);
+      add(new THREE.TorusGeometry(.437, .025, 8, 24), SKM('#3a2a1e'), 0, .72, 0, Math.PI / 2); // ceinture
+      add(new THREE.BoxGeometry(.025, .4, .02), SKM('#24498c'), 0, .32, .43); // pli du pantalon
+      add(new THREE.TorusGeometry(.29, .05, 8, 24), white, 0, 1.47, 0, Math.PI / 2); // col du polo
+      for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.13, .1, .02), white, sx * .07, 1.4, .37, -.35, 0, sx * .5); // pointes du col
+      for (const y of [1.35, 1.27]) add(new THREE.SphereGeometry(.022, 8, 6), SKM('#cfcfc8'), 0, y, .415);
+      // couronne de cheveux autour de la nuque, sommet chauve
+      const hair = SKM('#3d2f24');
+      add(new THREE.SphereGeometry(.375, 24, 8, Math.PI / 2 + 1.0, Math.PI * 2 - 2.0, 1.05, .45), hair, 0, 1.75, 0);
+      for (const sx of [-1, 1]) add(new THREE.TorusGeometry(.07, .008, 6, 12, Math.PI), hair, sx * .05, 2.12, 0, 0, Math.PI / 2, 0); // deux poils rescapés
+      add(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff4e6', transparent: true, opacity: .35 }), .1, 2.07, .12); // reflet sur le crâne
+    } else if (id === 'afro') { // robe verte, grande afro bleue toute droite, collier de perles rouges
+      const green = SKM('#3fa34d');
+      top(green, .6);
+      add(new THREE.CylinderGeometry(.44, .64, .56, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#3fa34d', roughness: .7, side: THREE.DoubleSide }), 0, .34, 0); // jupe longue
+      necklace('#d8232a');
+      const blue = SKM('#2b63d9'), rnd = seeded(11);
+      add(new THREE.SphereGeometry(.4, 24, 14, 0, Math.PI * 2, 0, 1.2), blue, 0, 1.75, -.02); // cheveux sur le crâne
+      add(new THREE.SphereGeometry(.4, 24, 14, Math.PI / 2 + 1.1, Math.PI * 2 - 2.2, 1.1, .8), blue, 0, 1.75, -.02); // nuque
+      add(new THREE.CylinderGeometry(.3, .33, .75, 20), blue, 0, 2.38, -.04); // colonne bien droite
+      add(new THREE.SphereGeometry(.3, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), blue, 0, 2.75, -.04);
+      for (let k = 0; k < 34; k++) { // boucles de l'afro
+        const a = rnd() * Math.PI * 2, y = 2.05 + rnd() * .8, r = y > 2.72 ? .3 * Math.cos(Math.asin(Math.min(1, (y - 2.75) / .3))) : .3;
+        add(new THREE.SphereGeometry(.09 + rnd() * .04, 10, 8), blue, Math.sin(a) * r, y, Math.cos(a) * r - .04);
+      }
+      g.userData.lift = .75; // le pseudo passe au-dessus de la coiffure
+    } else if (id === 'tetine') { // combinaison bleue, tétine rouge, nœud sur le crâne, cheveux en étoile
+      const blue = SKM('#4a8fe0');
+      add(new THREE.CapsuleGeometry(.437, .7, 4, 20), blue, 0, .85, 0);
+      add(new THREE.TorusGeometry(.3, .04, 8, 24), blue, 0, 1.46, 0, Math.PI / 2);
+      add(new THREE.BoxGeometry(.03, .6, .02), SKM('#d9dde3'), 0, 1.0, .44); // fermeture éclair
+      starHair();
+      const red = SKM('#e02a2a');
+      add(new THREE.CylinderGeometry(.1, .1, .03, 20), red, 0, 1.63, .36, Math.PI / 2); // tétine : collerette
+      add(new THREE.SphereGeometry(.035, 10, 8), red, 0, 1.63, .38);
+      add(new THREE.TorusGeometry(.065, .016, 8, 16), red, 0, 1.6, .4); // anneau
+      const bow = SKM('#2f6fd8');
+      for (const sx of [-1, 1]) { const b = add(new THREE.ConeGeometry(.08, .17, 4), bow, sx * .09, 2.16, .02, 0, 0, sx * Math.PI / 2); b.scale.z = .45; }
+      add(new THREE.SphereGeometry(.045, 10, 8), bow, 0, 2.16, .02);
+    } else if (id === 'perles') { // mini-robe orange, collier de perles blanches, cheveux en étoile
+      const orange = SKM('#f07c1e');
+      top(orange, .55); bottom(SKM('#f1c9a5'), .55);
+      add(new THREE.CylinderGeometry(.44, .56, .2, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#f07c1e', roughness: .7, side: THREE.DoubleSide }), 0, .45, 0); // mini-jupe évasée
+      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; add(new THREE.ConeGeometry(.04, .06, 4), orange, Math.sin(a) * .54, .34, Math.cos(a) * .54, Math.PI, 0, 0); } // bas en zigzag
+      necklace('#fbfbf5');
+      starHair();
+    } else if (id === 'piques') { // t-shirt orange, short bleu, cheveux en piques droites
+      const orange = SKM('#f07c1e');
+      top(orange, .6); bottom(SKM('#f1c9a5'), .5);
+      add(new THREE.CylinderGeometry(.445, .45, .26, 24), SKM('#2f5fb3'), 0, .49, 0); // short
+      add(new THREE.TorusGeometry(.3, .04, 8, 24), orange, 0, 1.46, 0, Math.PI / 2);
+      for (const sx of [-1, 1]) add(new THREE.SphereGeometry(.12, 12, 8), SKM('#e8e8e8'), sx * .17, .08, .1).scale.set(1, .55, 1.5); // baskets
+      const hair = SKM('#f2c230');
+      add(new THREE.SphereGeometry(.375, 20, 10, 0, Math.PI * 2, 0, 1.0), hair, 0, 1.75, 0);
+      for (const [x, z] of [[0, 0], [-.13, 0], [.13, 0], [-.24, 0], [.24, 0], [-.07, -.13], [.07, -.13], [-.18, -.15], [.18, -.15], [0, .12], [-.12, .1], [.12, .1]]) {
+        const y = 1.75 + Math.sqrt(.36 * .36 - x * x - z * z);
+        add(new THREE.ConeGeometry(.075, .26, 6), hair, x, y + .08, z); // pointes bien droites
+      }
     }
     return g;
+    // --- aides pour les tenues (le corps : capsule de rayon .42, du sol à y = 1.62)
+    function top(mat, y0) { // couvre le haut du corps à partir de y0 (y0 >= .5)
+      add(new THREE.CylinderGeometry(.437, .437, 1.2 - y0, 24, 1, true), mat, 0, (1.2 + y0) / 2, 0);
+      add(new THREE.SphereGeometry(.437, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat, 0, 1.2, 0);
+    }
+    function bottom(mat, y1) { // couvre le bas du corps jusqu'à y1
+      if (y1 > .5) add(new THREE.CylinderGeometry(.436, .436, y1 - .5, 24, 1, true), mat, 0, (.5 + y1) / 2, 0);
+      add(new THREE.SphereGeometry(.436, 24, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat, 0, .5, 0);
+    }
+    function necklace(col) { // perles posées sur les épaules, qui pendent un peu devant
+      const m = new THREE.MeshStandardMaterial({ color: col, roughness: .25, metalness: .1 });
+      for (let k = 0; k < 22; k++) {
+        const a = k / 22 * Math.PI * 2, y = 1.45 - .1 * Math.max(0, Math.cos(a)), r = Math.sqrt(.42 * .42 - (y - 1.2) ** 2) + .045;
+        add(new THREE.SphereGeometry(.042, 10, 8), m, Math.sin(a) * r, y, Math.cos(a) * r);
+      }
+    }
+    function starHair() { // cheveux blonds en pointes d'étoile tout autour de la tête
+      const hair = SKM('#f2c230'), up = new THREE.Vector3(0, 1, 0);
+      add(new THREE.SphereGeometry(.375, 20, 10, 0, Math.PI * 2, 0, 1.05), hair, 0, 1.75, 0);
+      for (let k = 0; k < 8; k++) {
+        const az = (k + .5) / 8 * Math.PI * 2, el = .5;
+        const n = new THREE.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)).normalize();
+        const m = add(new THREE.ConeGeometry(.1, .34, 6), hair, n.x * .42, 1.75 + n.y * .42, n.z * .42);
+        m.quaternion.setFromUnitVectors(up, n);
+      }
+    }
   }
   function setSkin(c, id) {
     if (c.skinKey === id) return;
@@ -1020,6 +1106,10 @@ export function createScene(canvas, cfg, { onPick = null, mobile = false, qualit
       else setName(c, (ghost ? '👻 ' : '') + e.name, e.isMe ? '#ffe680' : '#ffffff');
       setTag(c, e.votes ? `🗳️ ${e.votes}` : '');
       setBubble(c, e.bubble);
+      const lift = (c.skinG && c.skinG.userData.lift) || 0; // coiffures hautes : étiquettes au-dessus
+      if (c.name) c.name.position.y = 2.35 + lift;
+      if (c.tag) c.tag.position.y = 2.75 + lift;
+      if (c.bubble) c.bubble.position.y = (c.tag ? 3.3 : 2.75) + lift;
       c.body.userData.pickId = c.head.userData.pickId = e.id;
     }
     // vote : marqueur sous ma cible, barrière du cercle
