@@ -159,12 +159,15 @@ function gfxPref() {
 function showGfxNow() {
   $('#gfxNow').textContent = scene3d ? `Qualité actuelle : ${GFX_NAMES[scene3d.quality].toLowerCase()}.` : '';
 }
+// petit ordinateur (qualité basse) : interface sans flou, plus légère à dessiner
+function syncFx() { document.body.classList.toggle('lowfx', scene3d ? scene3d.quality === 0 : gfxPref() === 0); }
+document.body.classList.toggle('lowfx', gfxPref() === 0); // au démarrage (la scène 3D n'existe pas encore)
 $('#gfxSel').value = String(gfxPref());
 $('#gfxSel').onchange = () => {
   const v = $('#gfxSel').value;
   try { localStorage.setItem('lg-gfx', v); } catch (e) { /* ignore */ }
   if (scene3d) { scene3d.autoQuality = v === 'auto'; if (v !== 'auto') scene3d.setQuality(+v); }
-  showGfxNow();
+  showGfxNow(); syncFx();
 };
 // ---------------------------------------------------------------- caméra suivie / libre
 function camPref() { try { return localStorage.getItem('lg-cam') || 'follow'; } catch (e) { return 'follow'; } }
@@ -352,12 +355,14 @@ socket.on('welcome', cfg => {
   $('#game').hidden = false;
   if (!scene3d) scene3d = createScene(cv, cfg, { mobile: isTouch, quality: gfxPref(), camFollow: camPref() === 'follow', onQuality: (lv, fps) => {
     addLog(`🖥️ Le jeu ralentissait (${fps} images/s) : graphismes passés en qualité ${GFX_NAMES[lv].toLowerCase()} pour rester fluide.`, 'sys');
+    syncFx();
   }, onPick: id => {
     // pendant le vote : cliquer sur un joueur = voter contre lui
     if (S && S.phase === 'vote' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // on peut voter contre soi-même
     if (S && S.phase === 'mayor' && S.me.alive && P(id)?.alive) socket.emit('vote', id); // élection : on peut voter pour soi
     if (S && S.phase === 'heir' && S.heirFrom === myId && P(id)?.alive) socket.emit('mayor-heir', id);
   } });
+  syncFx();
   window.dbg = { get S() { return S; }, me, get voice() { return voice; }, get visible() { return visible; }, emit: (...a) => socket.emit(...a), get scene() { return scene3d; }, heading: () => scene3d.myHeading, reconnect: () => { socket.disconnect(); setTimeout(() => socket.connect(), 1500); } };
 });
 socket.on('teleport', p => {
@@ -665,7 +670,7 @@ let lastListKey = '';
 
 function renderAll() {
   if (!S || !CFG) return;
-  const PH = { lobby: '🏡 Salle d\'attente', night: `🌙 Nuit ${S.day}${S.step ? ' — tour de ' + STEP_NAMES[S.step] : ''}`, witch: `🧪 Nuit ${S.day} — la sorcière`,
+  const PH = { lobby: '🏡 Salle d\'attente', night: `🌙 Nuit ${S.day}${S.step ? ' — ' + STEP_NAMES[S.step] : ''}`, witch: `🧪 Nuit ${S.day} — la sorcière`,
     hunter: '🏹 Le chasseur vise…', day: `☀️ Jour ${S.day} — débat`, vote: `🗳️ Jour ${S.day} — vote`, mayor: `🎖️ Jour ${S.day} — élection du maire`, heir: '🎖️ Le maire désigne son successeur', end: '🏁 Fin de partie' };
   $('#phaseLbl').textContent = PH[S.phase] || S.phase;
   // carte de rôle
@@ -954,7 +959,7 @@ function frame(t) {
     else if (seerOutside()) msg = '🌙 Vous rentrez dormir…';
     else if (canPhone() && !(isGirlNight() && S.peek)) msg = S.call ? `📞 En ligne avec ${P(S.me.lover).name}…` : `💤 Vous dormez… (📞 T : appeler ${P(S.me.lover).name})`;
     else msg = isGirlNight() && S.step === 'loups' ? (S.spotted ? '😱 Repérée ! Rideaux fermés.' : S.peek ? (nightInfo.danger ? '⚠ Un loup est tout près !' : '') : '👧 Q ou D : entrouvrir le rideau gauche ou droit')
-      : needsAction() ? '🌙 C\'est votre tour : agissez ! →' : `💤 Vous dormez… (tour de ${STEP_NAMES[S.step] || 'la Sorcière'})`;
+      : needsAction() ? '' : `💤 Vous dormez… (tour de ${STEP_NAMES[S.step] || 'la Sorcière'})`;
   }
   // bandeau d'appel des amoureux
   const cb = $('#callBanner'), inCall = canPhone() && S.call;
@@ -966,6 +971,7 @@ function frame(t) {
   if (gp.active) msg = msg.replace(/\bE :/, `${GL().A} :`).replace('Q ou D :', `${GL().LB} ou ${GL().RB} :`);
   if (cm.textContent !== msg) cm.textContent = msg;
   cm.hidden = !msg;
+  updateTurnBanner();
 
   // entités visibles
   const now = Date.now();
@@ -994,6 +1000,83 @@ function frame(t) {
     showRing: S.phase !== 'lobby' && S.phase !== 'end' && (!isNightPhase() || wolfActive() || !S.me.alive),
   });
 }
+// ============================================ bannière « C'est votre tour »
+// grande bannière animée + petit son + vibration quand c'est à vous d'agir, puis une pastille
+// discrète en haut de l'écran (avec le temps restant) tant que vous n'avez pas agi
+const TURN_TXT = {
+  loup: ['🐺', 'À vous de chasser !', 'Sortez et allez griffer la maison de votre victime (E)', '#e5533c'],
+  voyante: ['🔮', 'À vous, Voyante !', 'Ouvrez la boîte aux lettres d\'une maison pour lire un rôle (E)', '#9b7bff'],
+  cupidon: ['💘', 'À vous, Cupidon !', 'Choisissez les deux amoureux dans le panneau', '#ff5fb8'],
+  garde: ['🛡️', 'À vous, Garde !', 'Allez devant la maison à protéger cette nuit (E)', '#4fa3ff'],
+  assassin: ['🗡️', 'À vous, Assassin…', 'Allez poignarder l\'habitant d\'une maison (E)', '#b0b8c8'],
+  pyromane: ['🔥', 'À vous, Pyromane !', 'Huilez une maison (E), ou allumez votre briquet', '#ff8a2b'],
+  sorciere: ['🧪', 'À vous, Sorcière !', 'Sauvez la victime ou empoisonnez quelqu\'un', '#3fcf8e'],
+  petitefille: ['👧', 'Les loups sont dehors…', 'Entrouvrez un rideau pour les espionner (Q / D)', '#f0c36b'],
+  vote: ['🗳️', 'Au vote !', 'Cliquez sur un joueur, ou choisissez « Pas de vote »', '#e0b34a'],
+  mayor: ['🎖️', 'Élisez le maire !', 'Votez pour un joueur (même vous), ou « Pas de vote »', '#e0b34a'],
+  hunter: ['🏹', 'Dernière balle !', 'Vous mourez : tirez sur un joueur avant la fin du temps', '#e5533c'],
+  heir: ['🎖️', 'Votre successeur', 'Choisissez qui portera l\'écharpe de maire', '#e0b34a'],
+};
+function turnKind() {
+  if (!S || S.phase === 'lobby' || S.phase === 'end') return null;
+  if (S.phase === 'heir') return S.heirFrom === myId ? 'heir' : null;
+  if (!S.me.alive) return null;
+  if (S.phase === 'hunter') return S.hunterId === myId ? 'hunter' : null;
+  if (S.phase === 'vote' || S.phase === 'mayor') return (S.votes || {})[myId] ? null : S.phase;
+  if (S.phase === 'witch') return S.witch && !S.witch.done ? 'sorciere' : null;
+  if (S.phase === 'night') {
+    if (isGirlNight() && S.step === 'loups' && !S.spotted && !S.peek) return 'petitefille';
+    if (needsAction()) return S.step === 'loups' ? 'loup' : TURN_TXT[S.me.role] ? S.me.role : null;
+  }
+  return null;
+}
+const turnUI = { key: '', bigUntil: 0, title: '' };
+function turnChime() {
+  try {
+    const ctx = turnUI.ctx || (turnUI.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    ctx.resume().catch(() => {});
+    [[660, 0], [880, .14], [1320, .28]].forEach(([f, t]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, ctx.currentTime + t);
+      g.gain.linearRampToValueAtTime(.16, ctx.currentTime + t + .02);
+      g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + t + .5);
+      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .55);
+    });
+  } catch (e) { /* ignore */ }
+  try { if (navigator.vibrate) navigator.vibrate([120, 60, 120]); } catch (e) { /* ignore */ }
+}
+function updateTurnBanner() {
+  const tb = $('#turnBanner'), k = turnKind();
+  if (!k) {
+    if (!tb.hidden) { tb.hidden = true; turnUI.key = ''; }
+    if (turnUI.title) { document.title = turnUI.title; turnUI.title = ''; }
+    return;
+  }
+  const key = `${S.phase}:${S.step || ''}:${S.day}:${k}`;
+  if (key !== turnUI.key) { // un nouveau tour commence : grande bannière
+    turnUI.key = key; turnUI.bigUntil = Date.now() + 3800;
+    const [ic, t, sub, col] = TURN_TXT[k];
+    tb.style.setProperty('--tb', col);
+    tb.querySelector('.tb-icon').textContent = ic;
+    tb.querySelector('.tb-title').textContent = t;
+    tb.querySelector('.tb-sub').textContent = gp.active ? sub.replace(/\(E\)/, `(${GL().A})`) : sub;
+    tb.hidden = false;
+    tb.classList.remove('mini'); tb.classList.remove('enter'); void tb.offsetWidth; tb.classList.add('enter');
+    turnChime();
+    if (document.hidden && !turnUI.title) { turnUI.title = document.title; document.title = '🔔 À vous de jouer !'; }
+  }
+  const mini = Date.now() > turnUI.bigUntil;
+  if (tb.classList.contains('mini') !== mini) tb.classList.toggle('mini', mini);
+  const tl = timeLeft();
+  const tt = tl != null ? `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}` : '';
+  const te = tb.querySelector('.tb-time');
+  if (te.textContent !== tt) te.textContent = tt;
+  tb.classList.toggle('urgent', tl != null && tl <= 10);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && turnUI.title) { document.title = turnUI.title; turnUI.title = ''; } });
+$('#turnBanner').addEventListener('click', () => { turnUI.bigUntil = 0; });
+
 function needsAction() {
   if (S.phase === 'heir') return S.heirFrom === myId; // le maire mort désigne son successeur
   if (!S.me.alive) return false;

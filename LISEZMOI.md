@@ -85,6 +85,11 @@ parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro deman
 **Choisir son micro** : ⚙️ **Paramètres** (accueil ou en jeu) → menu **🎙️ Micro**. Le bouton
 **🎤 Tester** fait bouger une barre quand on parle. Le choix est retenu, et en pleine partie le
 nouveau micro remplace l'ancien sans couper l'appel (s'il est débranché, retour au micro par défaut).
+**À vous de jouer !** Quand c'est votre tour (rôle de nuit, vote, élection, Chasseur…), une
+**grande bannière** s'affiche avec un petit son (et une vibration sur téléphone), puis devient une
+pastille avec le temps restant tant que vous n'avez pas agi. Si l'onglet est en arrière-plan, son
+titre devient « 🔔 À vous de jouer ! ».
+
 **🎥 Caméra** (Paramètres) : **Suivie** (elle revient d'elle-même derrière le personnage) ou
 **Libre** (elle reste où on la place). Dans les mêmes Paramètres : **🔊 Volume des voix** (général, de 0 à 200 %) et, en partie, un
 réglage **par joueur** (curseur + bouton 🔊/🔇 pour le couper), retenu d'une partie à l'autre.
