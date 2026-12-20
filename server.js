@@ -1182,7 +1182,7 @@ io.on('connection', socket => {
   const signedIn = res => { socket.data.user = res.user; if (res.token) socket.data.token = res.token; return res; };
   // ---- comptes
   // Les comptes se créent et se connectent sur le launcher PGU (un seul profil pour tous les jeux)
-  const PGU_ONLY = Promise.reject(new Error('Les comptes se créent maintenant sur Pathy\'s Gaming Universe : utilisez « Se connecter avec PGU ».'));
+  const PGU_ONLY = Promise.reject(new Error('Les comptes se créent maintenant sur Play Games Universe : utilisez « Se connecter avec PGU ».'));
   PGU_ONLY.catch(() => {});
   socket.on('register', (d, ack) => reply(ack, PGU_ONLY));
   socket.on('login', (d, ack) => reply(ack, PGU_ONLY));

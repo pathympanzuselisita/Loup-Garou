@@ -33,7 +33,7 @@ if (roomCode) {
 }
 function loginError(msg) { const el = $('#loginErr'); el.textContent = msg || ''; el.hidden = !msg; }
 
-// ---- comptes : connexion avec le profil PGU (Pathy's Gaming Universe)
+// ---- comptes : connexion avec le profil PGU (Play Games Universe)
 // Le launcher PGU ouvre le jeu avec un badge signé (#pgu=…), échangé ici contre une session.
 let PGU_URL = 'https://pathysgaminguniverse.netlify.app';
 const pguReady = fetch('/api/pgu').then(r => r.json()).then(c => { PGU_URL = c.url; }).catch(() => {});
@@ -133,7 +133,7 @@ function renderFriends() {
         : !inRoom && f.room ? `<button class="small primary" data-join="${esc(f.room)}">Rejoindre</button>` : '';
       return `<div class="friend-row"><span class="dot ${f.online ? 'on' : ''}"></span><div class="friend-info"><b>${esc(f.name)}</b><small>Niveau ${f.level} · ${st}</small></div>${btn}</div>`;
     }).join('');
-    card.innerHTML = `<h3>👥 Amis PGU</h3><p class="pgu-hint">${inRoom ? `Invitez vos amis connectés dans le salon ${roomCode}.` : 'Vos amis de Pathy\'s Gaming Universe qui jouent au Loup de Brumeval.'}</p>
+    card.innerHTML = `<h3>👥 Amis PGU</h3><p class="pgu-hint">${inRoom ? `Invitez vos amis connectés dans le salon ${roomCode}.` : 'Vos amis de Play Games Universe qui jouent au Loup de Brumeval.'}</p>
       <div class="friends-list">${rows || '<p class="pgu-hint">Aucun de vos amis PGU n\'a encore joué au Loup de Brumeval.</p>'}</div>
       ${d.missing ? `<p class="pgu-hint">${d.missing} ami${d.missing > 1 ? 's' : ''} PGU ${d.missing > 1 ? 'n\'ont' : 'n\'a'} pas encore de compte ici.</p>` : ''}
       <div class="pgu-actions"><button class="small" data-pgu>Ajouter des amis sur PGU ↗</button><button class="small" data-close>Fermer</button></div>`;

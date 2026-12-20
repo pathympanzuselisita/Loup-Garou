@@ -240,7 +240,7 @@ est conseillée ; sur un vieux PC, réduisez la taille de la fenêtre si c'est l
 
 Port modifiable : `PORT=4000 npm start`
 
-## Profil PGU (Pathy's Gaming Universe)
+## Profil PGU (Play Games Universe)
 
 Les comptes se créent sur le launcher **PGU** : un seul profil pour tous les jeux.
 Le launcher ouvre le jeu avec un badge signé (`#pgu=…`) ; le serveur le vérifie (`pgu.js`, clé publique

@@ -101,7 +101,7 @@ async function pgStore(url) {
     token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES ${USERS}(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL)`);
   await pool.query(`DELETE FROM ${SESSIONS} WHERE expires_at < now()`);
-  // Profil PGU (Pathy's Gaming Universe) relié au compte
+  // Profil PGU (Play Games Universe) relié au compte
   await pool.query(`ALTER TABLE ${USERS} ADD COLUMN IF NOT EXISTS pgu_id TEXT`);
   await pool.query(`ALTER TABLE ${USERS} ADD COLUMN IF NOT EXISTS pgu_friends TEXT`);
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS users_pgu ON ${USERS} (pgu_id)`);
@@ -180,7 +180,7 @@ async function openAccounts() {
         for (;;) {
           const other = await store.userByName(name.toLowerCase());
           if (!other || other.id === selfId) return name;
-          const n = String(++i); name = base.slice(0, 16 - n.length) + n; // déjà pris ici : Pathy -> Pathy2
+          const n = String(++i); name = base.slice(0, 16 - n.length) + n; // déjà pris ici : Alex -> Alex2
         }
       };
       let user = await store.userByPgu(c.sub);

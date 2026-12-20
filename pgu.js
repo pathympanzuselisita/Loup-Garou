@@ -1,4 +1,4 @@
-// Connexion avec le profil PGU (Pathy's Gaming Universe).
+// Connexion avec le profil PGU (Play Games Universe).
 // Le launcher PGU ouvre Le Loup de Brumeval avec un « badge » signé dans l'adresse (#pgu=…) ; on vérifie ici sa signature
 // avec la clé publique du launcher, puis le joueur est connecté à son compte du jeu (créé au premier passage).
 //

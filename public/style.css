@@ -157,7 +157,7 @@ button.small { padding: 4px 8px; font-size: 12px; background: #2c3242; }
 
 #netLbl { background: #8a2d2d; color: #fff; font-weight: 700; padding: 3px 10px; border-radius: 8px; animation: pulse 1s infinite; }
 
-/* ---------- Profil PGU (Pathy's Gaming Universe) ---------- */
+/* ---------- Profil PGU (Play Games Universe) ---------- */
 .pgu-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
 .pgu-btn img { height: 22px; width: auto; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
 .pgu-hint { font-size: 13px; opacity: .75; text-align: center; line-height: 1.45; margin: 8px 0; }
