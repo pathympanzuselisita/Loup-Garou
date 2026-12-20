@@ -248,5 +248,5 @@ du launcher sur `/api/public-key`) puis connecte le joueur à son compte, créé
 Le pseudo suit les changements faits sur PGU. Le panneau « 👥 Amis PGU » montre les amis connectés et leur salon
 (Rejoindre / Inviter). « Supprimer mon compte » efface le compte du jeu (confirmation : retaper son pseudo).
 
-- Variable d'environnement facultative : `PGU_URL` (adresse du launcher, par défaut `https://pathysgaminguniverse.netlify.app`).
+- Variable d'environnement facultative : `PGU_URL` (adresse du launcher, par défaut `https://playgamesuniverse.netlify.app`).
 - Les anciens événements `register` et `login` sont désactivés.

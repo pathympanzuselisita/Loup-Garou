@@ -5,7 +5,7 @@
 // Variable d'environnement facultative : PGU_URL (adresse du launcher, par défaut ci-dessous).
 const crypto = require('crypto');
 
-const PGU_URL = (process.env.PGU_URL || 'https://pathysgaminguniverse.netlify.app').replace(/\/+$/, '');
+const PGU_URL = (process.env.PGU_URL || 'https://playgamesuniverse.netlify.app').replace(/\/+$/, '');
 const GAME = 'loups';
 
 let keyP = null;

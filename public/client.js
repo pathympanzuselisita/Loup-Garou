@@ -35,7 +35,7 @@ function loginError(msg) { const el = $('#loginErr'); el.textContent = msg || ''
 
 // ---- comptes : connexion avec le profil PGU (Play Games Universe)
 // Le launcher PGU ouvre le jeu avec un badge signé (#pgu=…), échangé ici contre une session.
-let PGU_URL = 'https://pathysgaminguniverse.netlify.app';
+let PGU_URL = 'https://playgamesuniverse.netlify.app';
 const pguReady = fetch('/api/pgu').then(r => r.json()).then(c => { PGU_URL = c.url; }).catch(() => {});
 let pguBadge = (/[#&]pgu=([A-Za-z0-9_\-.]+)/.exec(location.hash) || [])[1] || null;
 if (pguBadge) history.replaceState(null, '', location.pathname + location.search); // le badge ne reste pas dans l'adresse
