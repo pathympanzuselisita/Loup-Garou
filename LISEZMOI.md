@@ -79,7 +79,7 @@ Bouton **🎙️ Micro** en haut de l'écran de jeu (touche **M** pour couper / 
 En partie, on entend les joueurs proches, **de plus en plus fort en s'approchant**. En **salle
 d'attente**, au conseil (votes) et en fin de partie, **tout le monde s'entend à plein volume**. La nuit, le
 village dort et **ne peut pas parler** ; seuls les **loups** parlent pendant leur tour, avec une
-**voix déformée** (la Petite Fille l'entend derrière son rideau, sans savoir qui parle). Les
+voix normale entre eux ; seule la Petite Fille, derrière son rideau, les entend avec une **voix déformée** (sans savoir qui parle). Les
 **amoureux** au 📞 ne sont entendus que l'un par l'autre. Les **morts ne parlent plus au micro** :
 ils écrivent dans le **chat des morts**, que seuls les morts lisent (ils entendent encore les vivants
 proches). Un **anneau vert** s'allume sous celui qui
@@ -185,7 +185,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
   (**E** pour refermer). Elle regarde alors dehors **à la première personne**, par une fente
   étroite, en bougeant la souris, et lit ce que disent les loups proches. Aucune lumière ne sort de la
   maison : seul le mouvement du rideau peut la trahir. Un loup n'est qu'une
-  **silhouette sans pseudo** (« 🐺 ? ») et elle entend sa **voix déformée** : à elle de deviner qui c'est. Mais les loups voient le rideau
+  **silhouette au pseudo flouté** (de fausses lettres) et elle entend sa **voix déformée** : à elle de deviner qui c'est. Mais les loups voient le rideau
   s'entrouvrir, et s'ils restent trop près trop longtemps, la meute découvre qui elle est.
 - Chaque maison a deux fenêtres à rideaux et une **boîte aux lettres** avec le nom de l'habitant.
 - **La nuit se joue en tours** : Cupidon (1ʳᵉ nuit), puis la Voyante, puis les Loups-Garous, puis

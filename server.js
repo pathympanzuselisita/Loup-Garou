@@ -972,6 +972,17 @@ function attach(socket, joinData) {
 }
 
 // position des joueurs visibles, 15 fois par seconde
+// pseudo brouillé : même longueur et même forme, mais lettres tirées au hasard (stable pendant la nuit)
+function blurredName(p) {
+  const n = game.night;
+  if (!n) return '?';
+  if (!n.anonName) n.anonName = new Map();
+  if (!n.anonName.has(p.id)) {
+    const rl = up => String.fromCharCode((up ? 65 : 97) + Math.floor(Math.random() * 26));
+    n.anonName.set(p.id, [...p.name].map(ch => /[\p{L}\p{N}]/u.test(ch) ? rl(ch === ch.toUpperCase() && ch !== ch.toLowerCase()) : ch).join(''));
+  }
+  return n.anonName.get(p.id);
+}
 function anonId(p) {
   const n = game.night;
   if (!n) return 'anon_x';
@@ -986,8 +997,8 @@ const posTimer = setInterval(() => {
     const girl = peeking(p);
     for (const q of ps) {
       if (!((q.connected || game.phase !== 'lobby') && canSee(p, q))) continue;
-      // la Petite Fille ne voit que des silhouettes, sans aucun pseudo
-      if (girl && q.id !== p.id) list.push([anonId(q), q.x | 0, q.y | 0]);
+      // la Petite Fille ne voit que des silhouettes au pseudo flouté (de fausses lettres : rien à tricher)
+      if (girl && q.id !== p.id) list.push([anonId(q), q.x | 0, q.y | 0, blurredName(q)]);
       else list.push([q.id, q.x | 0, q.y | 0]);
     }
     io.to(p.socketId).emit('pos', list);
@@ -1020,7 +1031,6 @@ const hearTimer = setInterval(() => {
     // voix : mêmes règles que le chat écrit (canHear). out = à qui j'envoie ma voix ; vol = à quel volume j'entends chacun
     if (p.voice) {
       msg.out = []; msg.vol = {}; msg.anon = [];
-      msg.disguise = isNight() && isWolf(p) && p.alive; // la nuit, voix de loup déformée
       // les morts ne parlent plus au micro (ils écrivent dans le chat des morts)
       msg.ghost = !p.alive && game.phase !== 'lobby' && game.phase !== 'end';
       const council = game.phase === 'vote' || game.phase === 'mayor';

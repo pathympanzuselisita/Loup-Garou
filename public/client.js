@@ -369,10 +369,12 @@ socket.on('teleport', p => {
   me.x = p.x; me.y = p.y;
   if (scene3d) p.look === 'circle' ? scene3d.faceCenterFrom(p.x, p.y) : scene3d.faceHouseFrom(p.x, p.y);
 });
+const anonNames = new Map(); // silhouettes vues par la Petite Fille -> pseudo flouté
 socket.on('pos', list => {
   visible = new Set();
-  for (const [id, x, y] of list) {
+  for (const [id, x, y, blurName] of list) {
     visible.add(id);
+    if (blurName) anonNames.set(id, blurName);
     if (id === myId) continue;
     const o = others.get(id);
     if (!o || Math.hypot(o.x - x, o.y - y) > 400) others.set(id, { x, y, tx: x, ty: y });
@@ -849,7 +851,7 @@ function girlPanel() {
   const spotTxt = S.spotted ? `<p class="warn">😱 Repérée ! Les loups savent qui vous êtes, mais vous pouvez continuer à espionner.</p>` : '';
   if (S.step !== 'loups') return `<h4>👧 Patience…</h4><p>C'est le tour de ${STEP_NAMES[S.step] || 'la Sorcière'}. Vous pourrez espionner pendant le tour des Loups-Garous.</p>`;
   return `<h4>👧 Espionner les loups</h4>
-    <p>Entrouvrez le rideau d'une fenêtre : vous regardez dehors à la première personne, par une fente étroite (bougez la souris pour regarder). Les loups ne sont que des silhouettes sans pseudo, et vous entendez leur voix déformée : à vous de deviner qui ils sont… mais ils voient le rideau bouger !</p>
+    <p>Entrouvrez le rideau d'une fenêtre : vous regardez dehors à la première personne, par une fente étroite (bougez la souris pour regarder). Les loups ne sont que des silhouettes au pseudo flouté, et vous entendez leur voix déformée : à vous de deviner qui ils sont… mais ils voient le rideau bouger !</p>
     <div class="row"><button data-act="peek0" class="${S.peek && peekWin === 0 ? 'sel' : ''}" style="flex:1">🪟 Rideau gauche (Q)</button>
     <button data-act="peek1" class="${S.peek && peekWin === 1 ? 'sel' : ''}" style="flex:1">Rideau droit (D) 🪟</button></div>
     <button data-act="peekclose" ${S.peek ? '' : 'disabled'} style="width:100%">Refermer le rideau (E)</button>
@@ -989,7 +991,7 @@ function frame(t) {
   }
   for (const id of visible) if (id.startsWith('anon_') && others.get(id)) {
     const o = others.get(id), b = bubbles.get(id);
-    entities.push({ id, anon: true, name: '🐺 ?', color: '#202026', alive: true, role: 'loup', x: o.x, y: o.y, bubble: b && b.until > now ? b.text : null });
+    entities.push({ id, anon: true, name: anonNames.get(id) || '?', color: '#202026', alive: true, role: 'loup', x: o.x, y: o.y, bubble: b && b.until > now ? b.text : null });
   }
   updateCurtainView();
   const owners = {};
@@ -1131,7 +1133,7 @@ requestAnimationFrame(frame);
 const nightInfo = { ajar: null, danger: 0 };
 socket.on('hear', m => {
   nightInfo.ajar = m.ajar || null; nightInfo.danger = m.danger || 0;
-  if (m.out) { voice.out = new Set(m.out); voice.vol = m.vol || {}; voice.disguise = !!m.disguise; voice.anon = new Set(m.anon || []); if (voice.ghost !== !!m.ghost) { voice.ghost = !!m.ghost; updateVoiceBtn(); } routeVoice(); }
+  if (m.out) { voice.out = new Set(m.out); voice.vol = m.vol || {}; voice.anon = new Set(m.anon || []); if (voice.ghost !== !!m.ghost) { voice.ghost = !!m.ghost; updateVoiceBtn(); } routeVoice(); }
   const bar = document.getElementById('detectBar');
   if (bar) bar.style.width = Math.round((m.detect || 0) * 100) + '%';
 });
@@ -1139,9 +1141,9 @@ socket.on('hear', m => {
 // ============================================================= VOIX
 // Chat vocal de proximité (WebRTC, de joueur à joueur). Le serveur, qui connaît les règles et les
 // positions, dit à qui envoyer sa voix et à quel volume entendre chacun (plus on est loin, moins on
-// entend). La nuit, la voix des loups est déformée pour qu'on ne les reconnaisse pas.
-const voice = { on: false, muted: false, track: null, wolfTrack: null, actx: null, localAn: null,
-  peers: new Map(), levels: new Map(), out: new Set(), vol: {}, disguise: false, anon: new Set(), ghost: false };
+// entend). La Petite Fille entend la voix des loups déformée pour ne pas les reconnaître.
+const voice = { on: false, muted: false, track: null, actx: null, localAn: null,
+  peers: new Map(), levels: new Map(), out: new Set(), vol: {}, anon: new Set(), ghost: false };
 const ICE_DEFAULT = [{ urls: 'stun:stun.l.google.com:19302' }];
 const DISGUISE_WORKLET = `
 class Disguise extends AudioWorkletProcessor {
@@ -1166,22 +1168,32 @@ class Disguise extends AudioWorkletProcessor {
   }
 }
 registerProcessor('disguise', Disguise);`;
-async function buildDisguise(stream) { // voix grave et grondante des loups
+// la Petite Fille entend les loups avec une voix grave et grondante (déformée chez elle seulement :
+// les loups entre eux s'entendent normalement)
+async function ensureWorklet() {
+  if (voice.workletOk) return true;
+  if (voice.workletLoading) return false;
+  voice.workletLoading = true;
   try {
-    if (!voice.workletOk) {
-      const url = URL.createObjectURL(new Blob([DISGUISE_WORKLET], { type: 'application/javascript' }));
-      await voice.actx.audioWorklet.addModule(url);
-      voice.workletOk = true;
-    }
-    if (voice.disSrc) try { voice.disSrc.disconnect(); } catch (e) { /* ignore */ }
-    const src = voice.actx.createMediaStreamSource(stream);
-    voice.disSrc = src;
+    const url = URL.createObjectURL(new Blob([DISGUISE_WORKLET], { type: 'application/javascript' }));
+    await voice.actx.audioWorklet.addModule(url);
+    voice.workletOk = true;
+  } catch (e) { console.warn('déformation indisponible', e); }
+  voice.workletLoading = false;
+  return voice.workletOk;
+}
+function wirePeer(peer, disguised) {
+  if (!peer.src || peer.disg === disguised) return;
+  if (disguised && !voice.workletOk) { ensureWorklet(); return; } // on réessaiera au prochain passage
+  try { peer.src.disconnect(); } catch (e) { /* ignore */ }
+  if (peer.fx) { try { peer.fx.node.disconnect(); peer.fx.lp.disconnect(); } catch (e) { /* ignore */ } peer.fx = null; }
+  if (disguised) {
     const node = new AudioWorkletNode(voice.actx, 'disguise', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
     const lp = voice.actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
-    const dest = voice.actx.createMediaStreamDestination();
-    src.connect(node).connect(lp).connect(dest);
-    voice.wolfTrack = dest.stream.getAudioTracks()[0];
-  } catch (e) { console.warn('déformation indisponible', e); }
+    peer.src.connect(node).connect(lp).connect(peer.gain);
+    peer.fx = { node, lp };
+  } else peer.src.connect(peer.gain);
+  peer.disg = disguised;
 }
 function analyser(stream) {
   try {
@@ -1230,7 +1242,6 @@ async function openMic() {
   const old = voice.track;
   voice.track = stream.getAudioTracks()[0];
   voice.localAn = analyser(stream);
-  await buildDisguise(stream);
   if (old && old !== voice.track) old.stop();
   routeVoice(); updateVoiceBtn(); fillMics();
 }
@@ -1265,7 +1276,7 @@ function createPeer(id, initiator) {
   pc.ontrack = e => {
     const st = e.streams[0] || new MediaStream([e.track]);
     audio.srcObject = st; audio.play().catch(() => {});
-    try { peer.src = voice.actx.createMediaStreamSource(st); peer.src.connect(gain); } catch (err) { audio.muted = false; } // secours : élément audio
+    try { peer.src = voice.actx.createMediaStreamSource(st); peer.src.connect(gain); peer.disg = false; } catch (err) { audio.muted = false; } // secours : élément audio
     peer.an = analyser(st);
   };
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') closePeer(id); };
@@ -1280,7 +1291,7 @@ function closePeer(id) {
   const p = voice.peers.get(id);
   if (!p) return;
   try { p.pc.close(); } catch (e) { /* ignore */ }
-  try { p.gain.disconnect(); if (p.src) p.src.disconnect(); } catch (e) { /* ignore */ }
+  try { p.gain.disconnect(); if (p.src) p.src.disconnect(); if (p.fx) { p.fx.node.disconnect(); p.fx.lp.disconnect(); } } catch (e) { /* ignore */ }
   p.audio.remove();
   voice.peers.delete(id); voice.levels.delete(id);
 }
@@ -1309,13 +1320,15 @@ socket.on('rtc', async ({ from, data }) => {
 // envoie ma voix seulement à ceux qui ont le droit de l'entendre, règle le volume de chacun
 function routeVoice() {
   if (!voice.on) return;
-  const mine = voice.disguise ? (voice.wolfTrack || voice.track) : voice.track;
   for (const [id, peer] of voice.peers) {
-    const t = voice.track && !voice.muted && voice.out.has(id) ? mine : null;
+    const t = voice.track && !voice.muted && voice.out.has(id) ? voice.track : null;
     if (peer.sender && peer.sending !== t) { peer.sending = t; peer.sender.replaceTrack(t).catch(() => {}); }
-    const v = (voice.vol[id] || 0) * volFactor(id);
+    const anon = voice.anon.has(id);
+    wirePeer(peer, anon);
+    // voix anonyme pas encore déformée : on la coupe plutôt que de trahir le loup
+    const v = anon && peer.disg !== true ? 0 : (voice.vol[id] || 0) * volFactor(id);
     peer.gain.gain.setTargetAtTime(v, voice.actx.currentTime, 0.08);
-    if (!peer.src) peer.audio.volume = Math.min(1, v);
+    if (!peer.src) peer.audio.volume = anon ? 0 : Math.min(1, v);
   }
 }
 setInterval(routeVoice, 500);
