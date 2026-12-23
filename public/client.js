@@ -592,8 +592,9 @@ function nearHouseToScratch() {
   if (!wolfActive()) return null;
   let best = null, bd = 115;
   for (const p of S.players) {
-    if (!p.house || !p.alive || p.role === 'loup') continue;
+    if (!p.house || !p.alive) continue; // les loups peuvent griffer n'importe quelle maison, même la leur
     const d = Math.hypot(p.house.x - me.x, p.house.y - me.y);
+    if (p.id === myId && d < 52) continue; // encore chez soi : pas de griffure par accident
     if (d < bd) { bd = d; best = p; }
   }
   return best;
@@ -739,7 +740,7 @@ function renderPanel() {
     else if (role === 'loup') {
       const mine = S.wolfVotes && S.wolfVotes[myId];
       if (S.step !== 'loups') h += `<h4>💤 Vous dormez</h4><p>C'est le tour de ${STEP_NAMES[S.step] || '…'}. Votre tour viendra.</p>`;
-      else h += `<h4>🐾 Griffez la maison de votre victime</h4><p>Sortez de chez vous et allez <b>tout près</b> de la maison de votre victime, puis appuyez sur <b>E</b> pour la griffer. Si toute la meute griffe la même maison, le choix est fait tout de suite. Si personne ne griffe, personne ne meurt.</p>
+      else h += `<h4>🐾 Griffez la maison de votre victime</h4><p>Sortez de chez vous et allez <b>tout près</b> de la maison de votre victime, puis appuyez sur <b>E</b> pour la griffer. Si toute la meute griffe la même maison, le choix est fait tout de suite. Si personne ne griffe, personne ne meurt. Vous pouvez même griffer la maison d'un loup, ou la vôtre.</p>
         <p>Gare aux rideaux qui s'entrouvrent : la Petite Fille espionne peut-être !</p>
         ${mine ? '<p class="done">Vous avez griffé la maison de ' + esc(P(mine)?.name || '?') + '.</p>' : '<p class="warn">⚠ Vous n\'avez encore griffé aucune maison !</p>'}
         ${wolfVotesHtml()}`;
@@ -954,7 +955,7 @@ function frame(t) {
 
   // message central
   let msg = '';
-  if (wolfActive()) { const hs = nearHouseToScratch(); msg = hs ? `🐾 E : griffer la maison de ${hs.name}` : ''; }
+  if (wolfActive()) { const hs = nearHouseToScratch(); msg = hs ? (hs.id === myId ? '🐾 E : griffer VOTRE propre maison' : `🐾 E : griffer la maison de ${hs.name}${hs.role === 'loup' ? ' (loup)' : ''}`) : ''; }
   else if (isNightPhase() && S.me.alive) {
     if (roleOut()) { const rt = roleTarget(); msg = rt ? rt.label : `${STEP_NAMES[S.me.role]} : allez devant une maison…`; }
     else if (witchRoaming()) { const wt = witchTarget(); msg = wt ? (wt.act === 'save' ? (wt.p.id === myId ? '😱 Votre maison est griffée ! E : vous sauver (potion de vie)' : `💚 E : sauver ${wt.p.name} (potion de vie)`) : `☠️ E : empoisonner ${wt.p.name} (potion de mort)`) : '🧪 Trouvez la maison griffée…'; }

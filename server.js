@@ -767,10 +767,13 @@ function attach(socket, joinData) {
     if (!nightActor('loup') || step() !== 'loups') return;
     const h = game.houses[i];
     const p = h && alive().find(q => q.house === h);
-    if (!p || isWolf(p)) return;
+    if (!p) return; // (un loup peut aussi griffer la maison d'un loup, même la sienne : la meute peut se dévorer)
     if (dist(me, h) > 120) return sys('Approchez-vous de la maison pour la griffer.', 'warn', me.id);
     game.night.wolfVotes[me.id] = p.id;
-    for (const w of alive()) if (isWolf(w)) sys(`🐾 ${w.id === me.id ? 'Vous griffez' : me.name + ' griffe'} la maison de ${p.name}.`, 'wolf', w.id);
+    for (const w of alive()) if (isWolf(w)) {
+      const who = p.id === w.id ? 'votre propre maison' : p.id === me.id ? `sa propre maison` : `la maison de ${p.name}${isWolf(p) ? ' (un loup !)' : ''}`;
+      sys(`🐾 ${w.id === me.id ? 'Vous griffez' : me.name + ' griffe'} ${p.id === me.id && w.id === me.id ? 'votre propre maison' : who}.`, 'wolf', w.id);
+    }
     broadcastState();
     // toute la meute a griffé la même maison : le choix est fait
     const wolves = alive().filter(isWolf);
