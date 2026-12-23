@@ -80,9 +80,9 @@ En partie, on entend les joueurs proches, **de plus en plus fort en s'approchant
 d'attente**, au conseil (votes) et en fin de partie, **tout le monde s'entend à plein volume**. La nuit, le
 village dort et **ne peut pas parler** ; seuls les **loups** parlent pendant leur tour, avec une
 voix normale entre eux ; seule la Petite Fille, derrière son rideau, les entend avec une **voix déformée** (sans savoir qui parle). Les
-**amoureux** au 📞 ne sont entendus que l'un par l'autre. Les **morts ne parlent plus au micro** :
-ils écrivent dans le **chat des morts**, que seuls les morts lisent (ils entendent encore les vivants
-proches). Un **anneau vert** s'allume sous celui qui
+**amoureux** au 📞 ne sont entendus que l'un par l'autre. Les **morts ne parlent plus aux vivants** :
+ils **s'entendent entre eux au micro** (à plein volume, bouton « 👻 Morts ») et écrivent dans le
+**chat des morts**, que seuls les morts lisent (ils entendent encore les vivants proches). Un **anneau vert** s'allume sous celui qui
 parle. Le son passe directement d'un joueur à l'autre (WebRTC) ; le micro demande le **https**
 (c'est le cas sur Render) ou `localhost`.
 
@@ -205,7 +205,7 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
   s'entend. On vote en **cliquant sur un joueur** (ou dans la liste) — on peut **voter contre soi-même**, ou cliquer **🚫 Pas de vote** pour s'abstenir ; le nombre de voix s'affiche
   au-dessus des têtes. En cas d'égalité, personne n'est éliminé.
 - **Morts** : deviennent des fantômes, voient tous les rôles, entendent les vivants proches
-  et n'écrivent qu'aux autres fantômes (chat des morts ; plus de micro).
+  et ne parlent qu'aux autres fantômes (chat des morts et micro entre morts).
 
 | Rôle | Pouvoir |
 |---|---|

@@ -1034,16 +1034,16 @@ const hearTimer = setInterval(() => {
     // voix : mêmes règles que le chat écrit (canHear). out = à qui j'envoie ma voix ; vol = à quel volume j'entends chacun
     if (p.voice) {
       msg.out = []; msg.vol = {}; msg.anon = [];
-      // les morts ne parlent plus au micro (ils écrivent dans le chat des morts)
+      // les morts ne parlent plus aux vivants, mais s'entendent entre eux (canHear décide)
       msg.ghost = !p.alive && game.phase !== 'lobby' && game.phase !== 'end';
       const council = game.phase === 'vote' || game.phase === 'mayor';
       for (const q of ps) {
         if (!q.connected || !q.voice || q.id === p.id) continue;
         const qGhost = !q.alive && game.phase !== 'lobby' && game.phase !== 'end';
-        if (!msg.ghost && canHear(q, p)) msg.out.push(q.id);
-        if (!qGhost && canHear(p, q)) {
-          // salle d'attente, conseil, fin et appel des amoureux : tout le monde s'entend à plein volume
-          const full = game.phase === 'lobby' || game.phase === 'end' || council || (onPhone(q) && p.id === q.lover);
+        if (canHear(q, p)) msg.out.push(q.id);
+        if (canHear(p, q)) {
+          // salle d'attente, conseil, fin, appel des amoureux et morts entre eux : plein volume
+          const full = game.phase === 'lobby' || game.phase === 'end' || council || (onPhone(q) && p.id === q.lover) || (msg.ghost && qGhost);
           const v = full ? 1 : Math.max(0, Math.min(1, 1.3 * (1 - dist(p, q) / HEAR_RADIUS))); // plus on est loin, moins on entend
           if (v > 0) msg.vol[q.id] = +v.toFixed(2);
           if (peeking(p) && isWolf(q)) msg.anon.push(q.id); // la Petite Fille ne doit pas savoir à qui est cette voix

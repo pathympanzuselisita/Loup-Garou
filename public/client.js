@@ -1211,10 +1211,10 @@ function level(a) {
 }
 function updateVoiceBtn() {
   const b = $('#voiceBtn');
-  if (voice.on && voice.ghost) {
-    b.textContent = isTouch ? '👻' : '👻 Muet';
-    b.title = 'Les morts ne parlent plus : écrivez dans le chat (seuls les morts le voient). Vous entendez encore les vivants proches.';
-    b.classList.remove('on'); b.classList.add('off'); return;
+  if (voice.on && voice.ghost) { // mort : on ne parle plus qu'aux autres morts
+    b.textContent = isTouch ? (voice.muted || !voice.track ? '👻🔇' : '👻') : !voice.track ? '👻 Écoute' : voice.muted ? '👻 Coupé' : '👻 Morts';
+    b.title = 'Vous êtes mort : seuls les autres morts vous entendent (les vivants, non). Vous entendez encore les vivants proches. Touche M : couper / rouvrir.';
+    b.classList.toggle('on', !!voice.track && !voice.muted); b.classList.toggle('off', voice.muted); return;
   }
   b.textContent = isTouch ? (!voice.on ? '🎙️' : !voice.track ? '🎧' : voice.muted ? '🔇' : '🎙️') // téléphone : icône seule
     : !voice.on ? '🎙️ Micro' : !voice.track ? '🎧 Écoute' : voice.muted ? '🔇 Coupé' : '🎙️ Ouvert';
