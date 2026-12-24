@@ -191,7 +191,8 @@ Pour tester seul, ouvre plusieurs onglets **en navigation privée** (chaque ongl
 - **La nuit se joue en tours** : Cupidon (1ʳᵉ nuit), puis la Voyante, puis les Loups-Garous, puis
   la Sorcière. Chaque rôle a **30 secondes** (réglable) ; son tour se termine **dès que l'action
   est faite**. Action non faite = action perdue.
-- **Loups-Garous** : pendant leur tour, ils sortent et vont **griffer la maison** de leur victime
+- **Loups-Garous** : au début de leur tour, ils se retrouvent **directement dehors, devant leur porte**
+  (comme la Voyante, la Sorcière, le Garde, l'Assassin et le Pyromane pendant le leur), puis vont **griffer la maison** de leur victime
   (touche **E**, tout près de la maison). Si toute la meute griffe la même maison, le choix est
   fait aussitôt ; si personne ne griffe, personne ne meurt. Ils peuvent aussi griffer la maison
   d'un **autre loup**, ou **leur propre maison** : la meute peut se dévorer elle-même. Les loups ne voient pas la Voyante.

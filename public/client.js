@@ -740,13 +740,13 @@ function renderPanel() {
     else if (role === 'loup') {
       const mine = S.wolfVotes && S.wolfVotes[myId];
       if (S.step !== 'loups') h += `<h4>💤 Vous dormez</h4><p>C'est le tour de ${STEP_NAMES[S.step] || '…'}. Votre tour viendra.</p>`;
-      else h += `<h4>🐾 Griffez la maison de votre victime</h4><p>Sortez de chez vous et allez <b>tout près</b> de la maison de votre victime, puis appuyez sur <b>E</b> pour la griffer. Si toute la meute griffe la même maison, le choix est fait tout de suite. Si personne ne griffe, personne ne meurt. Vous pouvez même griffer la maison d'un loup, ou la vôtre.</p>
+      else h += `<h4>🐾 Griffez la maison de votre victime</h4><p>Vous voilà dehors, devant votre porte. Allez <b>tout près</b> de la maison de votre victime, puis appuyez sur <b>E</b> pour la griffer. Si toute la meute griffe la même maison, le choix est fait tout de suite. Si personne ne griffe, personne ne meurt. Vous pouvez même griffer la maison d'un loup, ou la vôtre.</p>
         <p>Gare aux rideaux qui s'entrouvrent : la Petite Fille espionne peut-être !</p>
         ${mine ? '<p class="done">Vous avez griffé la maison de ' + esc(P(mine)?.name || '?') + '.</p>' : '<p class="warn">⚠ Vous n\'avez encore griffé aucune maison !</p>'}
         ${wolfVotesHtml()}`;
     } else if (role === 'voyante') {
       if (S.seerTarget) { const t = P(S.seerTarget); h += `<h4>🔮 Vision</h4><p class="done">${esc(t.name)} est ${R(t.role)?.icon} ${esc(R(t.role)?.name || '?')}.</p><p>Vous rentrez dormir… Son nom et son rôle resteront affichés pour vous.</p>`; }
-      else h += `<h4>🔮 Sortez lire une boîte aux lettres</h4><p>Sortez de chez vous, approchez-vous de la boîte aux lettres de la maison de votre choix et appuyez sur <b>E</b> : vous découvrirez le rôle de son habitant. Une seule boîte par nuit.</p>
+      else h += `<h4>🔮 Sortez lire une boîte aux lettres</h4><p>Vous voilà dehors, devant votre porte. Approchez-vous de la boîte aux lettres de la maison de votre choix et appuyez sur <b>E</b> : vous découvrirez le rôle de son habitant. Une seule boîte par nuit.</p>
         <p class="warn">⚠ Avant la fin de la nuit… et méfiez-vous, les loups rôdent et peuvent vous voir dehors !</p>`;
     } else if (['garde', 'assassin', 'pyromane'].includes(role) && S.step === role) {
       h += rolePanel(role);
@@ -762,7 +762,7 @@ function renderPanel() {
       const w = S.witch;
       if (w.mine && !w.done) h += `<p class="warn">😱 <b>Votre propre maison a été griffée !</b> ${w.potions.life ? 'Vous pouvez vous sauver avec la potion de vie, sans sortir.' : 'Vous n\'avez plus de potion de vie…'}</p>`;
       if (w.done) h += `<h4>🧪 C'est fait</h4><p class="done">Vous rentrez dormir.</p>`;
-      else h += `<h4>🧪 Sorcière, sortez !</h4><p>Sortez de chez vous et trouvez la <b>maison griffée</b> par les loups. Devant une maison, appuyez sur <b>E</b> :</p>
+      else h += `<h4>🧪 Sorcière, sortez !</h4><p>Vous voilà dehors, devant votre porte. Trouvez la <b>maison griffée</b> par les loups. Devant une maison, appuyez sur <b>E</b> :</p>
         <p>${w.potions.life ? '💚 Devant la maison griffée : <b>potion de vie</b>, vous sauvez la victime.' : '<i>Potion de vie déjà utilisée.</i>'}</p>
         <p>${w.potions.death ? '☠️ Devant une autre maison : <b>potion de mort</b>, son habitant meurt en plus de la victime des loups.' : '<i>Potion de mort déjà utilisée.</i>'}</p>
         <p>Une seule action par nuit.</p>
@@ -1043,7 +1043,7 @@ function renderRoster() {
 // grande bannière animée + petit son + vibration quand c'est à vous d'agir, puis une pastille
 // discrète en haut de l'écran (avec le temps restant) tant que vous n'avez pas agi
 const TURN_TXT = {
-  loup: ['🐺', 'À vous de chasser !', 'Sortez et allez griffer la maison de votre victime (E)', '#e5533c'],
+  loup: ['🐺', 'À vous de chasser !', 'Vous êtes dehors : allez griffer la maison de votre victime (E)', '#e5533c'],
   voyante: ['🔮', 'À vous, Voyante !', 'Ouvrez la boîte aux lettres d\'une maison pour lire un rôle (E)', '#9b7bff'],
   cupidon: ['💘', 'À vous, Cupidon !', 'Choisissez les deux amoureux dans le panneau', '#ff5fb8'],
   garde: ['🛡️', 'À vous, Garde !', 'Allez devant la maison à protéger cette nuit (E)', '#4fa3ff'],

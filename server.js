@@ -406,6 +406,13 @@ function nextNightStep() {
   while (i < NIGHT_STEPS.length && !stepActive(NIGHT_STEPS[i])) i++;
   if (i >= NIGHT_STEPS.length) { n.step = null; return endNightMain(); }
   n.step = NIGHT_STEPS[i];
+  // ceux qui agissent dehors sortent directement devant leur porte
+  for (const p of alive()) {
+    if (!p.house) continue;
+    if ((n.step === 'loups' && isWolf(p)) || (n.step === 'voyante' && p.role === 'voyante') || (['garde', 'assassin', 'pyromane'].includes(n.step) && p.role === n.step)) {
+      const d = doorstep(p.house); teleport(p, d.x, d.y);
+    }
+  }
   sys(`${STEP_LABEL[n.step]}… ${game.settings.timers.night} s pour agir.`, 'phase');
   setTimer(game.settings.timers.night, endStep);
   broadcastState();
@@ -440,6 +447,7 @@ function endNightMain() {
   const witch = alive().find(p => p.role === 'sorciere');
   if (witch && (game.potions.life || game.potions.death)) {
     game.phase = 'witch';
+    if (witch.house) { const d = doorstep(witch.house); teleport(witch, d.x, d.y); } // elle sort directement chercher la maison griffée
     sys('🧪 La sorcière se réveille…', 'phase');
     setTimer(game.settings.timers.witch, resolveNight);
     broadcastState();
